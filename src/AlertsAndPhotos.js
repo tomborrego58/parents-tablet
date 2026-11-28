@@ -439,11 +439,14 @@ function notifyCall(who, customUrl) {
     meetUrl = meetUrl || cfg.meetUrlLaura;
   }
 
-  if (!meetUrl && Array.isArray(cfg.meetContacts)) {
+  if (Array.isArray(cfg.meetContacts)) {
     var match = cfg.meetContacts.find(function (c) {
       return c.name && c.name.toLowerCase() === key;
     });
-    if (match && match.url) meetUrl = match.url;
+    if (match) {
+      if (!meetUrl && match.url) meetUrl = match.url;
+      if (!email && match.email) email = match.email;
+    }
   }
 
   var emailed = false;

@@ -693,10 +693,10 @@
       return c.meetContacts;
     }
     return [
-      { name: 'Tom', url: c.meetUrlTom || '' },
-      { name: 'Katie', url: c.meetUrlKatie || '' },
-      { name: 'Matt', url: c.meetUrlMatt || '' },
-      { name: 'Laura', url: c.meetUrlLaura || '' }
+      { name: 'Tom', email: c.alertEmail || '', url: c.meetUrlTom || '' },
+      { name: 'Katie', email: c.katieEmail || '', url: c.meetUrlKatie || '' },
+      { name: 'Matt', email: '', url: c.meetUrlMatt || '' },
+      { name: 'Laura', email: '', url: c.meetUrlLaura || '' }
     ];
   }
 
@@ -705,11 +705,15 @@
     var sumTime = c.dailySummaryTime || ((c.dailySummaryHour !== undefined ? String(c.dailySummaryHour).padStart(2, '0') : '21') + ':00');
     var contacts = getMeetContactsFromConfig(c);
     var meetRowsHtml = contacts.map(function (mc, idx) {
+      var fallbackEmail = (!mc.email && mc.name)
+        ? (mc.name.toLowerCase() === 'tom' ? (c.alertEmail || '') : (mc.name.toLowerCase() === 'katie' ? (c.katieEmail || '') : ''))
+        : '';
       return (
         '<div class="meet-row" data-meet-idx="' + idx + '">' +
           '<input class="field name-in" data-meet-name="' + idx + '" value="' + esc(mc.name) + '" placeholder="Name">' +
           '<input class="field phone-in" data-meet-phone="' + idx + '" value="' + esc(mc.phone || '') + '" placeholder="Phone (tel)">' +
-          '<input class="field url-in" data-meet-url="' + idx + '" value="' + esc(mc.url) + '" placeholder="Meet URL (optional)">' +
+          '<input class="field email-in" type="email" data-meet-email="' + idx + '" value="' + esc(mc.email || fallbackEmail) + '" placeholder="Gmail (for Meet)">' +
+          '<input class="field url-in" data-meet-url="' + idx + '" value="' + esc(mc.url || '') + '" placeholder="Meet URL (optional)">' +
           '<input class="field photo-in" data-meet-photo="' + idx + '" value="' + esc(mc.photoUrl || '') + '" placeholder="Photo URL (optional)">' +
           (idx >= 4 ? '<button type="button" class="sm-btn red" data-del-meet="' + idx + '">✕</button>' : '') +
         '</div>'
@@ -751,7 +755,7 @@
       '<hr class="settings-divider">' +
       '<div class="settings-grid">' +
         '<div class="settings-col">' +
-          '<div class="lbl">Google Meet URLs</div>' +
+          '<div class="lbl">Call Contacts (Phone, Gmail for Meet &amp; Photo)</div>' +
           meetRowsHtml +
           '<div style="margin-top:8px"><button type="button" class="sm-btn blue" id="btn-add-meet">+ Add New Person</button></div>' +
         '</div>' +
@@ -1102,10 +1106,11 @@
     var meetAppIntent = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.tachyon;S.browser_fallback_url=https%3A%2F%2Fmeet.google.com%2F;end';
 
     var cards = contacts.filter(function (c) { return c.name; }).map(function (c) {
+      var contactEmail = c.email || (c.name.toLowerCase() === 'tom' ? (cfg.alertEmail || '') : (c.name.toLowerCase() === 'katie' ? (cfg.katieEmail || '') : ''));
       var phoneBtn = c.phone
         ? '<a class="call-big-btn" style="background:#1f8a3b" target="_top" href="tel:' + esc(c.phone) + '">📞 Phone</a>'
         : '<button type="button" class="call-big-btn" style="background:#5b5b5b" onclick="return false;">📞 No Phone</button>';
-      var videoBtn = '<a class="call-big-btn" style="background:#2f5fb3" target="_top" href="' + meetAppIntent + '">📹 Video</a>';
+      var videoBtn = '<a class="call-big-btn" style="background:#2f5fb3" target="_top" data-copy-email="' + esc(contactEmail) + '" href="' + meetAppIntent + '">📹 Video</a>';
 
       return (
         '<div class="call-person-card">' +
@@ -1599,11 +1604,43 @@
       state.dialEmail = dialEmailInp.value;
     });
 
+    var copyTextSafe = function (txt) {
+      if (!txt) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch (e2) {
+        return false;
+      }
+    };
+
+    document.querySelectorAll('[data-copy-email]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var em = (el.getAttribute('data-copy-email') || '').trim();
+        if (em && copyTextSafe(em)) {
+          showToast('Copied ' + em + ' for Meet');
+        }
+      });
+    });
+
     var openMeetEmail = document.getElementById('btn-open-meet-email');
     if (openMeetEmail) openMeetEmail.addEventListener('click', function () {
       var em = (state.dialEmail || '').trim();
-      if (em && navigator.clipboard && navigator.clipboard.writeText) {
-        try { navigator.clipboard.writeText(em); showToast('Copied ' + em + ' — paste in Meet'); } catch (e) {}
+      if (em && copyTextSafe(em)) {
+        showToast('Copied ' + em + ' — paste in Meet');
       }
       state.showCallOthers = false;
     });
@@ -2036,7 +2073,7 @@
       });
     });
 
-    document.querySelectorAll('[id^="s-"], [data-meet-name], [data-meet-phone], [data-meet-url], [data-meet-photo]').forEach(function (el) {
+    document.querySelectorAll('[id^="s-"], [data-meet-name], [data-meet-phone], [data-meet-email], [data-meet-url], [data-meet-photo]').forEach(function (el) {
       el.addEventListener('change', function () {
         saveSettingsFromDom(true);
       });
@@ -2050,7 +2087,7 @@
     var addMeetBtn = document.getElementById('btn-add-meet');
     if (addMeetBtn) addMeetBtn.addEventListener('click', function () {
       var contacts = readMeetContactsFromDom();
-      contacts.push({ name: '', phone: '', url: '', photoUrl: '' });
+      contacts.push({ name: '', phone: '', email: '', url: '', photoUrl: '' });
       state.config.meetContacts = contacts;
       render();
     });
@@ -2073,11 +2110,13 @@
     rows.forEach(function (row) {
       var n = row.querySelector('[data-meet-name]');
       var ph = row.querySelector('[data-meet-phone]');
+      var em = row.querySelector('[data-meet-email]');
       var u = row.querySelector('[data-meet-url]');
       var p = row.querySelector('[data-meet-photo]');
       list.push({
         name: n ? n.value.trim() : '',
         phone: ph ? ph.value.trim() : '',
+        email: em ? em.value.trim() : '',
         url: u ? u.value.trim() : '',
         photoUrl: p ? p.value.trim() : ''
       });
