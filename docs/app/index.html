@@ -2023,6 +2023,8 @@
         '</div>' +
         '<div class="settings-col">' +
           '<div class="lbl">Video Messages Drive Folder URL / ID</div><input class="field" id="s-videoFolderId" value="' + esc(c.videoFolderId) + '">' +
+          '<div class="lbl">Tablet Wi-Fi</div>' +
+          '<a class="btn photos" style="height:62px;text-decoration:none;margin-top:4px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Open Wi-Fi Networks</a>' +
         '</div>' +
       '</div>' +
       (state.view === 'settings'
@@ -3386,6 +3388,14 @@
     var saveMainSettingsBtn = document.getElementById('btn-save-settings-main');
     if (saveMainSettingsBtn) saveMainSettingsBtn.addEventListener('click', function () {
       saveSettingsFromDom(true);
+    });
+
+    var openWifiBtn = document.getElementById('btn-open-wifi');
+    if (openWifiBtn) openWifiBtn.addEventListener('click', function (ev) {
+      if (!/Android/i.test(navigator.userAgent || '')) {
+        ev.preventDefault();
+        showToast('Use this button on the Samsung tablet to pick Wi-Fi');
+      }
     });
 
     var addMeetBtn = document.getElementById('btn-add-meet');

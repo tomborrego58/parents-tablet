@@ -24,10 +24,11 @@
 - **Editing medications or times remotely:**
   - Open your bookmarked Parents' Tablet link on your phone/PC → tap **Edit** on Gene's or Peggy's column (or **⚙️ Settings**). Tablet syncs automatically within 5 minutes (or immediately on reload).
   - Every add/edit/delete sends an email copy and can be undone from **Edit → History**.
-- **Fully Kiosk quick controls (on the tablet):**
+- **Fully Kiosk & Return-to-Home quick controls (on the tablet):**
   - **Reload page:** Swipe in from **left edge** → **Go to Start URL**.
   - **Exit to Android Settings:** Swipe in from **left edge** → **Exit App**.
-  - **Return to Parents' Tablet anytime:** Tap Android's **`○` Home** button at the bottom of the screen.
+  - **Connect to a new Wi-Fi network:** Tap **⚙️ Settings** tab → tap **`📶 Open Wi-Fi Networks`** *(note: ensure Android `Settings` is allowed in Fully Kiosk if Kiosk Mode app whitelist is enabled)*.
+  - **Return to Parents' Tablet anytime:** Tap the **floating Assistant Menu circle (4 squares)** → **Home**, OR tap Android's **bottom center Home button** *(Fully Kiosk `Regain Focus Timer = 1800` also auto-returns after 30 minutes)*.
 - **In-person check (every 6–12 months):**
   - Wi-Fi OS auto-downloads are turned **OFF** so overnight reboots don't interrupt kiosk mode. When visiting, exit Fully Kiosk → **Settings → Software update → Download and install** if needed, then confirm `○` Home still opens Parents' Tablet.
 
