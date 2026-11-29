@@ -325,28 +325,40 @@ function getDriveVideos() {
   var safeId = String(folderId).replace(/[^a-zA-Z0-9_-]/g, '');
   if (!safeId) return [];
   var watched = readJson_(props, STORE_KEYS.WATCHED_VIDEOS, []);
+  var viewedMap = readJson_(props, STORE_KEYS.VIDEO_VIEWED_AT, {});
 
   if (typeof UrlFetchApp !== 'undefined' && typeof ScriptApp !== 'undefined') {
     try {
+      var token = ScriptApp.getOAuthToken();
       var q = "'" + safeId + "' in parents and trashed = false and mimeType contains 'video/'";
-      var url = 'https://www.googleapis.com/drive/v3/files'
-        + '?q=' + encodeURIComponent(q)
-        + '&orderBy=' + encodeURIComponent('createdTime desc')
-        + '&fields=' + encodeURIComponent('files(id,name,createdTime)')
-        + '&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true';
-      var resp = UrlFetchApp.fetch(url, {
-        headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-        muteHttpExceptions: true
-      });
-      if (resp.getResponseCode() === 200) {
+      var allFiles = [];
+      var pageToken = '';
+      do {
+        var url = 'https://www.googleapis.com/drive/v3/files'
+          + '?q=' + encodeURIComponent(q)
+          + '&orderBy=' + encodeURIComponent('createdTime desc')
+          + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,createdTime)')
+          + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true'
+          + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+        var resp = UrlFetchApp.fetch(url, {
+          headers: { Authorization: 'Bearer ' + token },
+          muteHttpExceptions: true
+        });
+        if (resp.getResponseCode() !== 200) { allFiles = null; break; }
         var data = JSON.parse(resp.getContentText() || '{}');
-        var files = data.files || [];
-        return files.map(function (f) {
+        var batch = data.files || [];
+        for (var i = 0; i < batch.length; i++) allFiles.push(batch[i]);
+        pageToken = data.nextPageToken || '';
+      } while (pageToken && allFiles.length < 5000);
+
+      if (allFiles !== null) {
+        return allFiles.map(function (f) {
           var cms = f.createdTime ? new Date(f.createdTime).getTime() : 0;
           return {
             id: f.id,
             name: cleanVideoTitle_(f.name),
             createdMs: cms,
+            lastViewedMs: viewedMap[f.id] || 0,
             dateStr: formatShortVideoDate_(cms),
             thumbUrl: 'https://lh3.googleusercontent.com/d/' + f.id + '=w480',
             previewUrl: 'https://drive.google.com/file/d/' + f.id + '/preview',
@@ -358,10 +370,12 @@ function getDriveVideos() {
   }
 
   try {
+    var deadlineMs = Date.now() + 20000;
     var folder = DriveApp.getFolderById(safeId);
     var it = folder.getFiles();
     var rawList = [];
-    while (it.hasNext() && rawList.length < 100) {
+    while (it.hasNext()) {
+      if (Date.now() > deadlineMs) break;
       var f = it.next();
       var mime = f.getMimeType() || '';
       if (mime.indexOf('video/') === 0) {
@@ -371,6 +385,7 @@ function getDriveVideos() {
           id: id,
           name: cleanVideoTitle_(f.getName()),
           createdMs: cms2,
+          lastViewedMs: viewedMap[id] || 0,
           dateStr: formatShortVideoDate_(cms2),
           thumbUrl: 'https://lh3.googleusercontent.com/d/' + id + '=w480',
           previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',

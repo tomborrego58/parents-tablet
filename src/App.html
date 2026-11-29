@@ -14,6 +14,7 @@
     notes: [],
     photos: [],
     videos: [],
+    videoSort: 'uploaded',
     avatarMap: {},
     activeVideo: null,
     todoWho: 'Both',
@@ -1275,15 +1276,40 @@
     return (state.videos || []).filter(function (v) { return v && !v.watched; });
   }
 
+  function getSortedVideos() {
+    var copy = (state.videos || []).slice();
+    if (state.videoSort === 'viewed') {
+      copy.sort(function (a, b) {
+        var av = a.lastViewedMs || 0;
+        var bv = b.lastViewedMs || 0;
+        if (bv !== av) return bv - av;
+        return (b.createdMs || 0) - (a.createdMs || 0);
+      });
+    } else {
+      copy.sort(function (a, b) {
+        return (b.createdMs || 0) - (a.createdMs || 0);
+      });
+    }
+    return copy;
+  }
+
   function renderVideosTab() {
-    var list = state.videos || [];
+    var list = getSortedVideos();
     if (!list.length) {
       return (
-        '<div class="videos-page" style="display:flex;align-items:center;justify-content:center">' +
+        '<div class="videos-page" style="align-items:center;justify-content:center">' +
           '<div class="ph-label">Family Videos<br><span style="font-size:22px;font-weight:600;opacity:.85">Add Drive Video folder in ⚙️ Settings</span></div>' +
         '</div>'
       );
     }
+    var sortMode = state.videoSort || 'uploaded';
+    var toolbarHtml =
+      '<div class="videos-toolbar">' +
+        '<span class="videos-sort-lbl">Sort:</span>' +
+        '<button type="button" class="vid-sort-btn' + (sortMode === 'uploaded' ? ' active' : '') + '" data-vid-sort="uploaded">Upload Date</button>' +
+        '<button type="button" class="vid-sort-btn' + (sortMode === 'viewed' ? ' active' : '') + '" data-vid-sort="viewed">Most Recently Viewed</button>' +
+      '</div>';
+
     var cardsHtml = list.map(function (v) {
       var src = v.thumbDataUrl || v.thumbUrl || '';
       var imgHtml = src
@@ -1302,7 +1328,7 @@
         '</button>'
       );
     }).join('');
-    return '<div class="videos-page"><div class="video-grid">' + cardsHtml + '</div></div>';
+    return '<div class="videos-page">' + toolbarHtml + '<div class="videos-scroll"><div class="video-grid">' + cardsHtml + '</div></div></div>';
   }
 
   function renderVideoBanner() {
@@ -1324,11 +1350,10 @@
     unlockAudio();
     state.activeVideo = v;
     ensureVideoLoaded(v);
-    if (!v.watched) {
-      v.watched = true;
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run.apiMarkVideoWatched(v.id);
-      }
+    v.watched = true;
+    v.lastViewedMs = Date.now();
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.apiMarkVideoWatched(v.id, true);
     }
     render();
   }
@@ -2187,6 +2212,13 @@
       }
     });
 
+    document.querySelectorAll('[data-vid-sort]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.videoSort = btn.getAttribute('data-vid-sort') || 'uploaded';
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-play-video]').forEach(function (el) {
       el.addEventListener('click', function () {
         var vidId = el.getAttribute('data-play-video');
@@ -2237,7 +2269,7 @@
         if (nextUnwatched.length) ensureVideoLoaded(nextUnwatched[0]);
         render();
         if (typeof google !== 'undefined' && google.script && google.script.run) {
-          google.script.run.apiMarkVideoWatched(v.id);
+          google.script.run.apiMarkVideoWatched(v.id, false);
         }
       }
     });
