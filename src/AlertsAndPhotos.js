@@ -333,6 +333,40 @@ function getDriveVideos() {
   }
 }
 
+function getVideoData(fileId) {
+  if (!fileId || typeof DriveApp === 'undefined' || typeof Utilities === 'undefined') return null;
+  var props = getProps_();
+  var cfg = getConfig_(props);
+  var folderId = extractDriveFolderId_(cfg.videoFolderId);
+  if (!folderId) return null;
+
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var inFolder = false;
+    var parents = file.getParents();
+    while (parents.hasNext()) {
+      if (parents.next().getId() === folderId) {
+        inFolder = true;
+        break;
+      }
+    }
+    if (!inFolder) return null;
+
+    var size = file.getSize();
+    if (size > 34 * 1024 * 1024) {
+      return { fallbackIframe: true };
+    }
+    var blob = file.getBlob();
+    var mime = blob.getContentType() || 'video/mp4';
+    return {
+      mime: mime,
+      b64: Utilities.base64Encode(blob.getBytes())
+    };
+  } catch (e) {
+    return { fallbackIframe: true };
+  }
+}
+
 function getAvatarMap() {
   var props = getProps_();
   var cfg = getConfig_(props);

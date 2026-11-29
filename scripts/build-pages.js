@@ -73,7 +73,7 @@ const shim = `<script>
     'apiGetState', 'apiToggleDose', 'apiClearPersonLogs', 'apiSaveMed',
     'apiDeleteMed', 'apiSaveSlot', 'apiUndoHistory', 'apiSaveConfig',
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
-    'apiGetVideos', 'apiMarkVideoWatched', 'apiGetAvatars'
+    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiGetAvatars'
   ];
 
   function createRunner(onOk, onErr) {
@@ -87,7 +87,8 @@ const shim = `<script>
         var payload = { action: method, args: args };
         if (apiToken) payload.token = apiToken;
         var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 35000) : null;
+        var timeoutMs = (method === 'apiGetVideoData') ? 60000 : 35000;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
         var fetchOpts = {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },

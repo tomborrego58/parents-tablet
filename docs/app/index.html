@@ -378,6 +378,44 @@
     font-weight: 800;
     color: #1b1b1b;
   }
+  .vid-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: #1e293b;
+    color: #fff;
+  }
+  .vid-ctrl-btn {
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-family: inherit;
+    font-size: 19px;
+    font-weight: 800;
+    padding: 8px 14px;
+    border-radius: 10px;
+    min-height: 44px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .vid-ctrl-btn:active { background: rgba(255, 255, 255, 0.3); }
+  .vid-ctrl-btn.primary {
+    background: #2563eb;
+    border-color: #93c5fd;
+    min-width: 112px;
+  }
+  .vid-meta {
+    font-size: 17px;
+    font-weight: 700;
+    color: #e2e8f0;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
 
   .foot {
     flex: none;
@@ -1198,7 +1236,7 @@
     'apiGetState', 'apiToggleDose', 'apiClearPersonLogs', 'apiSaveMed',
     'apiDeleteMed', 'apiSaveSlot', 'apiUndoHistory', 'apiSaveConfig',
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
-    'apiGetVideos', 'apiMarkVideoWatched', 'apiGetAvatars'
+    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiGetAvatars'
   ];
 
   function createRunner(onOk, onErr) {
@@ -1212,7 +1250,8 @@
         var payload = { action: method, args: args };
         if (apiToken) payload.token = apiToken;
         var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 35000) : null;
+        var timeoutMs = (method === 'apiGetVideoData') ? 60000 : 35000;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
         var fetchOpts = {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1313,6 +1352,83 @@
   var lastUserActivityMs = Date.now();
   var activeSpeechRec = null;
   var failedLoadCount = 0;
+  var videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false };
+  var videoVolLevel = 1.0;
+  var videoGainNode = null;
+  var videoBoundEl = null;
+
+  function revokeVideoBlob() {
+    if (videoBlobCache.blobUrl) {
+      try { URL.revokeObjectURL(videoBlobCache.blobUrl); } catch (e) {}
+    }
+    videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false };
+  }
+
+  function formatVidSec(sec) {
+    var s = Math.max(0, Math.floor(sec || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
+
+  function applyVideoVolume(vid) {
+    if (!vid) return;
+    if (videoVolLevel <= 1.0) {
+      vid.muted = (videoVolLevel === 0);
+      vid.volume = Math.max(0, Math.min(1, videoVolLevel));
+      if (videoGainNode) videoGainNode.gain.value = 1.0;
+    } else {
+      vid.muted = false;
+      vid.volume = 1.0;
+      try {
+        unlockAudio();
+        if (audioCtx && videoBoundEl !== vid) {
+          var srcNode = audioCtx.createMediaElementSource(vid);
+          videoGainNode = audioCtx.createGain();
+          srcNode.connect(videoGainNode);
+          videoGainNode.connect(audioCtx.destination);
+          videoBoundEl = vid;
+        }
+        if (videoGainNode) videoGainNode.gain.value = videoVolLevel;
+      } catch (e) {}
+    }
+  }
+
+  function ensureVideoLoaded(v) {
+    if (!v || !v.id) return;
+    if (videoBlobCache.id === v.id && (videoBlobCache.blobUrl || videoBlobCache.fallbackIframe || videoBlobCache.loading)) return;
+    revokeVideoBlob();
+    videoBlobCache.id = v.id;
+    videoBlobCache.loading = true;
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (videoBlobCache.id !== v.id) return;
+          videoBlobCache.loading = false;
+          if (res && res.b64) {
+            try {
+              var bin = atob(res.b64);
+              var bytes = new Uint8Array(bin.length);
+              for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              var blob = new Blob([bytes], { type: res.mime || 'video/mp4' });
+              videoBlobCache.blobUrl = URL.createObjectURL(blob);
+            } catch (e) {
+              videoBlobCache.fallbackIframe = true;
+            }
+          } else {
+            videoBlobCache.fallbackIframe = true;
+          }
+          if (state.activeVideo && state.activeVideo.id === v.id) render();
+        })
+        .withFailureHandler(function () {
+          if (videoBlobCache.id !== v.id) return;
+          videoBlobCache.loading = false;
+          videoBlobCache.fallbackIframe = true;
+          if (state.activeVideo && state.activeVideo.id === v.id) render();
+        })
+        .apiGetVideoData(v.id);
+    }
+  }
 
   function stopSpeechRec() {
     if (activeSpeechRec) {
@@ -2445,21 +2561,47 @@
     if (!state.videos || !state.videos.length) return '';
     return (
       '<div class="video-banner">' +
-        '<span>🎥 New family video message (' + state.videos.length + ')</span>' +
-        '<button type="button" class="sm-btn blue" id="btn-watch-video">Watch</button>' +
+        '<span>🎥 New Family Video</span>' +
+        '<div style="display:flex;gap:10px">' +
+          '<button type="button" class="sm-btn blue" id="btn-watch-video">Watch</button>' +
+          '<button type="button" class="sm-btn" style="background:#4b5563" id="btn-dismiss-video">Dismiss</button>' +
+        '</div>' +
       '</div>'
     );
   }
 
   function renderVideoModal() {
     if (!state.activeVideo) return '';
+    var v = state.activeVideo;
+    var hasBlob = (videoBlobCache.id === v.id && !!videoBlobCache.blobUrl);
+    var useIframe = (videoBlobCache.id === v.id && !!videoBlobCache.fallbackIframe);
+    var volPct = Math.round(videoVolLevel * 100) + '%';
+    var mediaHtml = '';
+    if (hasBlob) {
+      mediaHtml =
+        '<video id="family-video-el" src="' + esc(videoBlobCache.blobUrl) + '" playsinline autoplay style="width:100%;max-height:380px;border-radius:14px;background:#000;display:block"></video>' +
+        '<div class="vid-controls">' +
+          '<button type="button" class="vid-ctrl-btn" id="btn-vid-back10">⏪ -10s</button>' +
+          '<button type="button" class="vid-ctrl-btn primary" id="btn-vid-playpause">⏸ Pause</button>' +
+          '<button type="button" class="vid-ctrl-btn" id="btn-vid-fwd10">⏩ +10s</button>' +
+          '<button type="button" class="vid-ctrl-btn" id="btn-vid-voldown">🔉 Vol −</button>' +
+          '<button type="button" class="vid-ctrl-btn" id="btn-vid-volup">🔊 Vol +</button>' +
+          '<span class="vid-meta" id="vid-meta-lbl">0:00 · 🔊 ' + esc(volPct) + '</span>' +
+        '</div>';
+    } else if (useIframe) {
+      mediaHtml =
+        '<iframe src="' + esc(v.previewUrl) + '" style="width:100%;height:390px;border:none;border-radius:14px;background:#000" allow="autoplay"></iframe>';
+    } else {
+      mediaHtml =
+        '<div style="width:100%;height:340px;border-radius:14px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700">Loading family video…</div>';
+    }
     return (
-      '<div class="dlg"><div class="c" style="max-width:860px">' +
-        '<div class="q" style="font-size:26px">' + esc(state.activeVideo.name) + '</div>' +
-        '<iframe src="' + esc(state.activeVideo.previewUrl) + '" style="width:100%;height:420px;border:none;border-radius:14px;background:#000" allow="autoplay"></iframe>' +
-        '<div class="bb" style="margin-top:16px">' +
-          '<button type="button" class="btn call" id="btn-mark-watched">✓ Mark Watched</button>' +
-          '<button type="button" class="btn edit" id="btn-close-video">Close</button>' +
+      '<div class="dlg"><div class="c" style="max-width:880px;padding:22px 28px">' +
+        '<div class="q" style="font-size:25px;margin-bottom:10px">' + esc(v.name) + '</div>' +
+        mediaHtml +
+        '<div class="bb" style="margin-top:12px">' +
+          '<button type="button" class="btn call" style="height:53px;font-size:22px" id="btn-mark-watched">✓ Mark Watched</button>' +
+          '<button type="button" class="btn edit" style="height:53px;font-size:22px" id="btn-close-video">Close</button>' +
         '</div>' +
       '</div></div>'
     );
@@ -3283,15 +3425,89 @@
 
     var watchBtn = document.getElementById('btn-watch-video');
     if (watchBtn) watchBtn.addEventListener('click', function () {
+      unlockAudio();
       if (state.videos && state.videos.length) {
         state.activeVideo = state.videos[0];
+        ensureVideoLoaded(state.activeVideo);
         render();
       }
     });
 
+    var dismissVidBtn = document.getElementById('btn-dismiss-video');
+    if (dismissVidBtn) dismissVidBtn.addEventListener('click', function () {
+      if (state.videos && state.videos.length) {
+        var v = state.videos[0];
+        if (videoBlobCache.id === v.id) revokeVideoBlob();
+        state.videos = state.videos.slice(1);
+        if (state.videos.length) ensureVideoLoaded(state.videos[0]);
+        render();
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.apiMarkVideoWatched(v.id);
+        }
+      }
+    });
+
+    var famVid = document.getElementById('family-video-el');
+    if (famVid) {
+      applyVideoVolume(famVid);
+      var updateVidUi = function () {
+        var pp = document.getElementById('btn-vid-playpause');
+        if (pp) pp.textContent = (famVid.paused || famVid.ended) ? '▶ Play' : '⏸ Pause';
+        var ml = document.getElementById('vid-meta-lbl');
+        if (ml) {
+          var dur = famVid.duration && isFinite(famVid.duration) ? (' / ' + formatVidSec(famVid.duration)) : '';
+          ml.textContent = formatVidSec(famVid.currentTime) + dur + ' · 🔊 ' + Math.round(videoVolLevel * 100) + '%';
+        }
+      };
+      famVid.addEventListener('play', updateVidUi);
+      famVid.addEventListener('pause', updateVidUi);
+      famVid.addEventListener('ended', updateVidUi);
+      famVid.addEventListener('timeupdate', updateVidUi);
+      famVid.addEventListener('loadedmetadata', updateVidUi);
+
+      var btnPp = document.getElementById('btn-vid-playpause');
+      if (btnPp) btnPp.addEventListener('click', function () {
+        if (famVid.paused || famVid.ended) {
+          if (famVid.ended) famVid.currentTime = 0;
+          famVid.play().catch(function () {});
+        } else {
+          famVid.pause();
+        }
+        updateVidUi();
+      });
+
+      var btnBack10 = document.getElementById('btn-vid-back10');
+      if (btnBack10) btnBack10.addEventListener('click', function () {
+        famVid.currentTime = Math.max(0, (famVid.currentTime || 0) - 10);
+        updateVidUi();
+      });
+
+      var btnFwd10 = document.getElementById('btn-vid-fwd10');
+      if (btnFwd10) btnFwd10.addEventListener('click', function () {
+        var maxT = (famVid.duration && isFinite(famVid.duration)) ? famVid.duration : ((famVid.currentTime || 0) + 10);
+        famVid.currentTime = Math.min(maxT, (famVid.currentTime || 0) + 10);
+        updateVidUi();
+      });
+
+      var btnVolDown = document.getElementById('btn-vid-voldown');
+      if (btnVolDown) btnVolDown.addEventListener('click', function () {
+        videoVolLevel = Math.max(0, Math.round((videoVolLevel - 0.25) * 100) / 100);
+        applyVideoVolume(famVid);
+        updateVidUi();
+      });
+
+      var btnVolUp = document.getElementById('btn-vid-volup');
+      if (btnVolUp) btnVolUp.addEventListener('click', function () {
+        videoVolLevel = Math.min(2.0, Math.round((videoVolLevel + 0.25) * 100) / 100);
+        applyVideoVolume(famVid);
+        updateVidUi();
+      });
+    }
+
     var closeVidBtn = document.getElementById('btn-close-video');
     if (closeVidBtn) closeVidBtn.addEventListener('click', function () {
       state.activeVideo = null;
+      videoBoundEl = null;
       render();
     });
 
@@ -3299,8 +3515,11 @@
     if (markVidBtn) markVidBtn.addEventListener('click', function () {
       var v = state.activeVideo;
       state.activeVideo = null;
+      videoBoundEl = null;
       if (v) {
+        if (videoBlobCache.id === v.id) revokeVideoBlob();
         state.videos = state.videos.filter(function (x) { return x.id !== v.id; });
+        if (state.videos.length) ensureVideoLoaded(state.videos[0]);
         render();
         if (typeof google !== 'undefined' && google.script && google.script.run) {
           google.script.run.apiMarkVideoWatched(v.id);
@@ -3650,6 +3869,8 @@
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(function (list) {
         var next = list || [];
+        if (next.length > 0) ensureVideoLoaded(next[0]);
+        else revokeVideoBlob();
         if (JSON.stringify(next) === JSON.stringify(state.videos)) return;
         state.videos = next;
         if ((state.view === 'meds' || state.view === 'photos') && !state.activeVideo) render();

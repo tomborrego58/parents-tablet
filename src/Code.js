@@ -48,6 +48,7 @@ function dispatchApi_(action, args) {
     case 'apiSaveTodos': return apiSaveTodos(a[0]);
     case 'apiSaveNotes': return apiSaveNotes(a[0]);
     case 'apiGetVideos': return apiGetVideos();
+    case 'apiGetVideoData': return apiGetVideoData(a[0]);
     case 'apiMarkVideoWatched': return apiMarkVideoWatched(a[0]);
     case 'apiGetAvatars': return apiGetAvatars();
     default: throw new Error('Unknown action: ' + action);
@@ -121,6 +122,10 @@ function apiSaveNotes(notes) {
 
 function apiGetVideos() {
   return getDriveVideos();
+}
+
+function apiGetVideoData(fileId) {
+  return getVideoData(fileId);
 }
 
 function apiMarkVideoWatched(videoId) {
