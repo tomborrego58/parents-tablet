@@ -1319,6 +1319,20 @@
     );
   }
 
+  function openVideoModal(v) {
+    if (!v) return;
+    unlockAudio();
+    state.activeVideo = v;
+    ensureVideoLoaded(v);
+    if (!v.watched) {
+      v.watched = true;
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.apiMarkVideoWatched(v.id);
+      }
+    }
+    render();
+  }
+
   function renderVideoModal() {
     if (!state.activeVideo) return '';
     var v = state.activeVideo;
@@ -1328,7 +1342,7 @@
     var mediaHtml = '';
     if (hasBlob) {
       mediaHtml =
-        '<video id="family-video-el" src="' + esc(videoBlobCache.blobUrl) + '" playsinline autoplay style="width:100%;max-height:380px;border-radius:14px;background:#000;display:block"></video>' +
+        '<video id="family-video-el" src="' + esc(videoBlobCache.blobUrl) + '" playsinline autoplay style="width:100%;height:540px;max-height:66vh;object-fit:contain;border-radius:14px;background:#000;display:block"></video>' +
         '<div class="vid-controls">' +
           '<button type="button" class="vid-ctrl-btn" id="btn-vid-back10">⏪ -10s</button>' +
           '<button type="button" class="vid-ctrl-btn primary" id="btn-vid-playpause">⏸ Pause</button>' +
@@ -1339,19 +1353,18 @@
         '</div>';
     } else if (useIframe) {
       mediaHtml =
-        '<iframe src="' + esc(v.previewUrl) + '" style="width:100%;height:390px;border:none;border-radius:14px;background:#000" allow="autoplay"></iframe>';
+        '<iframe src="' + esc(v.previewUrl) + '" style="width:100%;height:560px;max-height:68vh;border:none;border-radius:14px;background:#000" allow="autoplay"></iframe>';
     } else {
       mediaHtml =
-        '<div style="width:100%;height:340px;border-radius:14px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700">Loading family video…</div>';
+        '<div style="width:100%;height:500px;max-height:64vh;border-radius:14px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">Loading family video…</div>';
     }
     return (
-      '<div class="dlg"><div class="c" style="max-width:880px;padding:22px 28px">' +
-        '<div class="q" style="font-size:25px;margin-bottom:10px">' + esc(v.name) + '</div>' +
-        mediaHtml +
-        '<div class="bb" style="margin-top:12px">' +
-          (!v.watched ? '<button type="button" class="btn call" style="height:53px;font-size:22px" id="btn-mark-watched">✓ Mark Watched</button>' : '') +
-          '<button type="button" class="btn edit" style="height:53px;font-size:22px" id="btn-close-video">Close</button>' +
+      '<div class="dlg"><div class="c" style="max-width:1160px;width:96%;padding:14px 20px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px">' +
+          '<div class="q" style="font-size:26px;margin:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(v.name) + '</div>' +
+          '<button type="button" class="sm-btn red" style="min-width:54px;height:48px;font-size:24px;font-weight:900;padding:0 16px;flex:none" id="btn-close-video">✕</button>' +
         '</div>' +
+        mediaHtml +
       '</div></div>'
     );
   }
@@ -2176,14 +2189,9 @@
 
     document.querySelectorAll('[data-play-video]').forEach(function (el) {
       el.addEventListener('click', function () {
-        unlockAudio();
         var vidId = el.getAttribute('data-play-video');
         var found = (state.videos || []).find(function (x) { return x.id === vidId; });
-        if (found) {
-          state.activeVideo = found;
-          ensureVideoLoaded(found);
-          render();
-        }
+        if (found) openVideoModal(found);
       });
     });
 
@@ -2214,13 +2222,8 @@
 
     var watchBtn = document.getElementById('btn-watch-video');
     if (watchBtn) watchBtn.addEventListener('click', function () {
-      unlockAudio();
       var unwatched = getUnwatchedVideos();
-      if (unwatched.length) {
-        state.activeVideo = unwatched[0];
-        ensureVideoLoaded(state.activeVideo);
-        render();
-      }
+      if (unwatched.length) openVideoModal(unwatched[0]);
     });
 
     var dismissVidBtn = document.getElementById('btn-dismiss-video');
@@ -2298,28 +2301,13 @@
 
     var closeVidBtn = document.getElementById('btn-close-video');
     if (closeVidBtn) closeVidBtn.addEventListener('click', function () {
+      var closedVid = state.activeVideo;
       state.activeVideo = null;
       videoBoundEl = null;
+      if (closedVid && videoBlobCache.id === closedVid.id) revokeVideoBlob();
+      var nextUnwatched = getUnwatchedVideos();
+      if (nextUnwatched.length) ensureVideoLoaded(nextUnwatched[0]);
       render();
-    });
-
-    var markVidBtn = document.getElementById('btn-mark-watched');
-    if (markVidBtn) markVidBtn.addEventListener('click', function () {
-      var v = state.activeVideo;
-      state.activeVideo = null;
-      videoBoundEl = null;
-      if (v) {
-        v.watched = true;
-        if (videoBlobCache.id === v.id) revokeVideoBlob();
-        var nextUnwatched = getUnwatchedVideos();
-        if (nextUnwatched.length) ensureVideoLoaded(nextUnwatched[0]);
-        render();
-        if (typeof google !== 'undefined' && google.script && google.script.run) {
-          google.script.run.apiMarkVideoWatched(v.id);
-        }
-      } else {
-        render();
-      }
     });
 
     document.querySelectorAll('[data-toggle-todo]').forEach(function (el) {
