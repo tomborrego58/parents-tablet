@@ -83,7 +83,7 @@ Every option must be easy for older adults. Pick the simplest defaults and keep 
 - The switch to the meds screen itself is silent (Tom, 2026-11-22).
 
 ## Notes for building step 2
-- Tablet: Galaxy Tab A11+, 1920x1200 screen, about **1280x800 in web page units**. Mockups are drawn at that size.
+- Tablet: Galaxy Tab A11+ (**Model `SM-X230`, Gray, 128 GB, SKU `SM-X230NZAYXAR`**; hardware Serial No stored locally in gitignored `TABLET-PRIVATE-NOTES.md`), 1920x1200 screen, about **1280x800 in web page units**. Mockups are drawn at that size.
 - Gene's med list came from Tom as a PDF (13 Sept 2026). It is **not** in the repo (health data). Ask Tom to re-share it when entering meds. What it needs from the app:
   - four daily slots (Wake up, Morning, With dinner, After 8 pm / bedtime)
   - a **2-hour "nothing else" wait** after the Wake up dose
