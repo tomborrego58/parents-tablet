@@ -14,7 +14,8 @@ var STORE_KEYS = {
   TODOS: 'pt_todos_v1',
   NOTES: 'pt_notes_v1',
   WATCHED_VIDEOS: 'pt_watched_videos_v1',
-  VIDEO_VIEWED_AT: 'pt_video_viewed_v1'
+  VIDEO_VIEWED_AT: 'pt_video_viewed_v1',
+  VIDEO_SEEN_BEFORE_MS: 'pt_video_seen_before_ms'
 };
 
 var RETENTION_DAYS = 90;
@@ -645,6 +646,19 @@ function markVideoWatched(videoId, wasViewedOpt, nowOpt) {
   });
 }
 
+function markAllVideosSeen(maxCreatedMsOpt, nowOpt) {
+  return withLock_(function () {
+    var props = getProps_();
+    var now = nowOpt || new Date();
+    var prev = parseInt(props.getProperty(STORE_KEYS.VIDEO_SEEN_BEFORE_MS) || '0', 10) || 0;
+    var passed = parseInt(maxCreatedMsOpt || '0', 10) || 0;
+    var cutoff = Math.max(now.getTime(), prev, passed);
+    props.setProperty(STORE_KEYS.VIDEO_SEEN_BEFORE_MS, String(cutoff));
+    writeJson_(props, STORE_KEYS.WATCHED_VIDEOS, []);
+    return { seenBeforeMs: cutoff };
+  });
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     STORE_KEYS: STORE_KEYS,
@@ -662,6 +676,7 @@ if (typeof module !== 'undefined' && module.exports) {
     saveTodos: saveTodos,
     saveNotes: saveNotes,
     markVideoWatched: markVideoWatched,
+    markAllVideosSeen: markAllVideosSeen,
     pruneOldData: pruneOldData,
     seedExampleData: seedExampleData,
     formatDateKey_: formatDateKey_,

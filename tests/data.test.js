@@ -253,3 +253,13 @@ test('clean deploy initializes default slots, validates weekly days, honors clie
   assert.ok(capped.length < 120);
   assert.ok(store[data.STORE_KEYS.TODOS].length <= 8000);
 });
+
+test('markAllVideosSeen stores a compact watermark timestamp for unlimited archive videos', () => {
+  const { store } = installMockServices();
+  data.markVideoWatched('old_vid_1');
+  const now = new Date(2026, 10, 29, 8, 0, 0);
+  const res = data.markAllVideosSeen(now.getTime() + 5000, now);
+  assert.equal(res.seenBeforeMs, now.getTime() + 5000);
+  assert.equal(store[data.STORE_KEYS.VIDEO_SEEN_BEFORE_MS], String(now.getTime() + 5000));
+  assert.equal(store[data.STORE_KEYS.WATCHED_VIDEOS], '[]');
+});

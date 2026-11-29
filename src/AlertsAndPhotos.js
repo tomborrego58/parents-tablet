@@ -326,6 +326,7 @@ function getDriveVideos() {
   if (!safeId) return [];
   var watched = readJson_(props, STORE_KEYS.WATCHED_VIDEOS, []);
   var viewedMap = readJson_(props, STORE_KEYS.VIDEO_VIEWED_AT, {});
+  var seenBeforeMs = parseInt(props.getProperty(STORE_KEYS.VIDEO_SEEN_BEFORE_MS) || '0', 10) || 0;
 
   if (typeof UrlFetchApp !== 'undefined' && typeof ScriptApp !== 'undefined') {
     try {
@@ -363,7 +364,7 @@ function getDriveVideos() {
             dateStr: formatShortVideoDate_(cms),
             thumbUrl: 'https://lh3.googleusercontent.com/d/' + f.id + '=w480',
             previewUrl: 'https://drive.google.com/file/d/' + f.id + '/preview',
-            watched: watched.indexOf(f.id) !== -1
+            watched: (seenBeforeMs > 0 && cms <= seenBeforeMs) || watched.indexOf(f.id) !== -1
           };
         });
       }
@@ -391,7 +392,7 @@ function getDriveVideos() {
           dateStr: formatShortVideoDate_(cms2),
           thumbUrl: 'https://lh3.googleusercontent.com/d/' + id + '=w480',
           previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
-          watched: watched.indexOf(id) !== -1
+          watched: (seenBeforeMs > 0 && cms2 <= seenBeforeMs) || watched.indexOf(id) !== -1
         });
       }
     }
