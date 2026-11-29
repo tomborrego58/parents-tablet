@@ -49,7 +49,7 @@ function dispatchApi_(action, args) {
     case 'apiSaveNotes': return apiSaveNotes(a[0]);
     case 'apiGetVideos': return apiGetVideos();
     case 'apiGetVideoData': return apiGetVideoData(a[0]);
-    case 'apiMarkVideoWatched': return apiMarkVideoWatched(a[0]);
+    case 'apiMarkVideoWatched': return apiMarkVideoWatched(a[0], a[1]);
     case 'apiGetAvatars': return apiGetAvatars();
     default: throw new Error('Unknown action: ' + action);
   }
@@ -128,8 +128,8 @@ function apiGetVideoData(fileId) {
   return getVideoData(fileId);
 }
 
-function apiMarkVideoWatched(videoId) {
-  return markVideoWatched(videoId);
+function apiMarkVideoWatched(videoId, wasViewed) {
+  return markVideoWatched(videoId, wasViewed);
 }
 
 function apiGetAvatars() {

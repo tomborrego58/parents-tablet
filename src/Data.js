@@ -13,7 +13,8 @@ var STORE_KEYS = {
   ALERTS: 'pt_alert_state_v1',
   TODOS: 'pt_todos_v1',
   NOTES: 'pt_notes_v1',
-  WATCHED_VIDEOS: 'pt_watched_videos_v1'
+  WATCHED_VIDEOS: 'pt_watched_videos_v1',
+  VIDEO_VIEWED_AT: 'pt_video_viewed_v1'
 };
 
 var RETENTION_DAYS = 90;
@@ -618,14 +619,27 @@ function saveNotes(notes) {
   });
 }
 
-function markVideoWatched(videoId) {
+function markVideoWatched(videoId, wasViewedOpt, nowOpt) {
   return withLock_(function () {
     var props = getProps_();
     var watched = readJson_(props, STORE_KEYS.WATCHED_VIDEOS, []);
     if (videoId && watched.indexOf(videoId) === -1) {
       watched.push(videoId);
-      if (watched.length > 100) watched = watched.slice(-100);
+      if (watched.length > 200) watched = watched.slice(-200);
       writeJson_(props, STORE_KEYS.WATCHED_VIDEOS, watched);
+    }
+    if (videoId && wasViewedOpt !== false) {
+      var now = nowOpt || new Date();
+      var viewedMap = readJson_(props, STORE_KEYS.VIDEO_VIEWED_AT, {});
+      viewedMap[videoId] = now.getTime();
+      var keys = Object.keys(viewedMap);
+      if (keys.length > 150) {
+        keys.sort(function (a, b) { return (viewedMap[b] || 0) - (viewedMap[a] || 0); });
+        var trimmed = {};
+        for (var i = 0; i < 150; i++) trimmed[keys[i]] = viewedMap[keys[i]];
+        viewedMap = trimmed;
+      }
+      writeJson_(props, STORE_KEYS.VIDEO_VIEWED_AT, viewedMap);
     }
     return watched;
   });
