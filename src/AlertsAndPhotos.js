@@ -304,31 +304,83 @@ function getPhotoDataUrl(fileId) {
   return '';
 }
 
+function cleanVideoTitle_(rawName) {
+  return String(rawName || 'Family Video').replace(/\.(mp4|mov|m4v|webm|avi|3gp|mkv)$/i, '');
+}
+
+function formatShortVideoDate_(ms) {
+  if (!ms) return '';
+  var d = new Date(ms);
+  if (isNaN(d.getTime())) return '';
+  var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+}
+
 function getDriveVideos() {
   var props = getProps_();
   var cfg = getConfig_(props);
   var folderId = extractDriveFolderId_(cfg.videoFolderId);
   if (!folderId || typeof DriveApp === 'undefined') return [];
 
+  var safeId = String(folderId).replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeId) return [];
   var watched = readJson_(props, STORE_KEYS.WATCHED_VIDEOS, []);
+
+  if (typeof UrlFetchApp !== 'undefined' && typeof ScriptApp !== 'undefined') {
+    try {
+      var q = "'" + safeId + "' in parents and trashed = false and mimeType contains 'video/'";
+      var url = 'https://www.googleapis.com/drive/v3/files'
+        + '?q=' + encodeURIComponent(q)
+        + '&orderBy=' + encodeURIComponent('createdTime desc')
+        + '&fields=' + encodeURIComponent('files(id,name,createdTime)')
+        + '&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true';
+      var resp = UrlFetchApp.fetch(url, {
+        headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+        muteHttpExceptions: true
+      });
+      if (resp.getResponseCode() === 200) {
+        var data = JSON.parse(resp.getContentText() || '{}');
+        var files = data.files || [];
+        return files.map(function (f) {
+          var cms = f.createdTime ? new Date(f.createdTime).getTime() : 0;
+          return {
+            id: f.id,
+            name: cleanVideoTitle_(f.name),
+            createdMs: cms,
+            dateStr: formatShortVideoDate_(cms),
+            thumbUrl: 'https://lh3.googleusercontent.com/d/' + f.id + '=w480',
+            previewUrl: 'https://drive.google.com/file/d/' + f.id + '/preview',
+            watched: watched.indexOf(f.id) !== -1
+          };
+        });
+      }
+    } catch (e) {}
+  }
+
   try {
-    var folder = DriveApp.getFolderById(folderId);
-    var files = folder.getFiles();
-    var out = [];
-    while (files.hasNext() && out.length < 20) {
-      var f = files.next();
+    var folder = DriveApp.getFolderById(safeId);
+    var it = folder.getFiles();
+    var rawList = [];
+    while (it.hasNext() && rawList.length < 100) {
+      var f = it.next();
       var mime = f.getMimeType() || '';
-      var id = f.getId();
-      if (mime.indexOf('video/') === 0 && watched.indexOf(id) === -1) {
-        out.push({
+      if (mime.indexOf('video/') === 0) {
+        var id = f.getId();
+        var cms2 = f.getDateCreated() ? f.getDateCreated().getTime() : 0;
+        rawList.push({
           id: id,
-          name: f.getName(),
-          previewUrl: 'https://drive.google.com/file/d/' + id + '/preview'
+          name: cleanVideoTitle_(f.getName()),
+          createdMs: cms2,
+          dateStr: formatShortVideoDate_(cms2),
+          thumbUrl: 'https://lh3.googleusercontent.com/d/' + id + '=w480',
+          previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+          watched: watched.indexOf(id) !== -1
         });
       }
     }
-    return out;
-  } catch (e) {
+    rawList.sort(function (a, b) { return (b.createdMs || 0) - (a.createdMs || 0); });
+    return rawList;
+  } catch (e2) {
     return [];
   }
 }

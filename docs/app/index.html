@@ -87,10 +87,10 @@
     background: #fff;
     color: #1b1b1b;
     border-radius: 12px;
-    padding: 10px 10px;
-    min-height: 66px;
+    padding: 8px 8px;
+    min-height: 64px;
     font-family: inherit;
-    font-size: 23px;
+    font-size: 21px;
     font-weight: 800;
     cursor: pointer;
     text-align: center;
@@ -98,6 +98,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    white-space: nowrap;
   }
   .todo-done { text-decoration: line-through; opacity: 0.55; }
   .todo-page {
@@ -415,6 +416,91 @@
     color: #e2e8f0;
     padding: 0 6px;
     white-space: nowrap;
+  }
+  .videos-page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 14px 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .video-card {
+    position: relative;
+    height: 146px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 3px solid rgba(255, 255, 255, 0.28);
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    padding: 0;
+    text-align: left;
+    display: block;
+    width: 100%;
+  }
+  .video-card:active { transform: scale(0.98); }
+  .vid-thumb-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .vid-play-badge {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 50px;
+    height: 36px;
+    border-radius: 9px;
+    background: rgba(220, 38, 38, 0.92);
+    border: 2px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+  }
+  .vid-new-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: #fde047;
+    color: #111827;
+    font-size: 13px;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+  .vid-card-meta {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 9px 7px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 60%, rgba(0, 0, 0, 0));
+    color: #fff;
+  }
+  .vid-card-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    line-height: 1.18;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vid-card-date {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    margin-top: 1px;
   }
 
   .foot {
@@ -1146,6 +1232,7 @@
     .med-line { flex-wrap: wrap; }
     .mname { white-space: normal; }
     .call-grid { grid-template-columns: repeat(2, 1fr); }
+    .video-grid { grid-template-columns: repeat(2, 1fr); }
     .foot { position: sticky; bottom: 0; height: auto; padding: 8px 12px; gap: 8px; }
     .foot-row { height: auto; flex-wrap: wrap; gap: 8px; }
     .foot-row .btn { min-width: 18%; height: 56px; font-size: 18px; border-radius: 14px; padding: 0 8px; }
@@ -1763,7 +1850,7 @@
     peggyView.dueSlots.forEach(function (d) { dueIds.push('p:' + d.slot.id); });
     var dueKey = dueIds.join(',');
 
-    if (state.view === 'edit' || state.view === 'todo' || state.view === 'call' || state.view === 'settings') {
+    if (state.view === 'edit' || state.view === 'todo' || state.view === 'call' || state.view === 'videos' || state.view === 'settings') {
       return dueKey;
     }
 
@@ -2250,10 +2337,12 @@
   }
 
   function renderMainTabs() {
+    var ytIcon = '<svg width="26" height="19" viewBox="0 0 28 20" style="flex:none;vertical-align:middle" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="19" rx="5" fill="#dc2626" stroke="#ffffff" stroke-width="1"/><polygon points="11,5.2 11,14.8 19.5,10" fill="#ffffff"/></svg>';
     var tabs = [
       { k: 'meds', l: '💊 Meds' },
       { k: 'todo', l: '📝 To Do List' },
       { k: 'call', l: '📞 Call' },
+      { k: 'videos', l: ytIcon + ' Videos' },
       { k: 'photos', l: '🖼️ Pictures' },
       { k: 'settings', l: '⚙️ Settings' }
     ];
@@ -2557,8 +2646,43 @@
     return '<div class="edit-body"><div class="call-grid">' + cards.join('') + '</div>' + dialHtml + '</div>';
   }
 
+  function getUnwatchedVideos() {
+    return (state.videos || []).filter(function (v) { return v && !v.watched; });
+  }
+
+  function renderVideosTab() {
+    var list = state.videos || [];
+    if (!list.length) {
+      return (
+        '<div class="videos-page" style="display:flex;align-items:center;justify-content:center">' +
+          '<div class="ph-label">Family Videos<br><span style="font-size:22px;font-weight:600;opacity:.85">Add Drive Video folder in ⚙️ Settings</span></div>' +
+        '</div>'
+      );
+    }
+    var cardsHtml = list.map(function (v) {
+      var src = v.thumbDataUrl || v.thumbUrl || '';
+      var imgHtml = src
+        ? '<img class="vid-thumb-img" data-vid-thumb="' + esc(v.id) + '" src="' + esc(src) + '" alt="">'
+        : '';
+      var newHtml = !v.watched ? '<span class="vid-new-badge">NEW</span>' : '';
+      return (
+        '<button type="button" class="video-card" data-play-video="' + esc(v.id) + '">' +
+          imgHtml +
+          newHtml +
+          '<span class="vid-play-badge"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><polygon points="4,2.5 4,15.5 15.5,9" fill="#ffffff"/></svg></span>' +
+          '<div class="vid-card-meta">' +
+            '<div class="vid-card-title">' + esc(v.name || 'Family Video') + '</div>' +
+            (v.dateStr ? '<div class="vid-card-date">' + esc(v.dateStr) + '</div>' : '') +
+          '</div>' +
+        '</button>'
+      );
+    }).join('');
+    return '<div class="videos-page"><div class="video-grid">' + cardsHtml + '</div></div>';
+  }
+
   function renderVideoBanner() {
-    if (!state.videos || !state.videos.length) return '';
+    var unwatched = getUnwatchedVideos();
+    if (!unwatched.length) return '';
     return (
       '<div class="video-banner">' +
         '<span>🎥 New Family Video</span>' +
@@ -2600,7 +2724,7 @@
         '<div class="q" style="font-size:25px;margin-bottom:10px">' + esc(v.name) + '</div>' +
         mediaHtml +
         '<div class="bb" style="margin-top:12px">' +
-          '<button type="button" class="btn call" style="height:53px;font-size:22px" id="btn-mark-watched">✓ Mark Watched</button>' +
+          (!v.watched ? '<button type="button" class="btn call" style="height:53px;font-size:22px" id="btn-mark-watched">✓ Mark Watched</button>' : '') +
           '<button type="button" class="btn edit" style="height:53px;font-size:22px" id="btn-close-video">Close</button>' +
         '</div>' +
       '</div></div>'
@@ -2672,6 +2796,8 @@
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderTodoView() + '</div>';
     } else if (state.view === 'call') {
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderCallPeopleView() + '</div>';
+    } else if (state.view === 'videos') {
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderVideosTab() + renderVideoModal() + '</div>';
     } else if (state.view === 'settings') {
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div></div>';
     } else {
@@ -3423,11 +3549,50 @@
       }
     });
 
+    document.querySelectorAll('[data-play-video]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        unlockAudio();
+        var vidId = el.getAttribute('data-play-video');
+        var found = (state.videos || []).find(function (x) { return x.id === vidId; });
+        if (found) {
+          state.activeVideo = found;
+          ensureVideoLoaded(found);
+          render();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-vid-thumb]').forEach(function (imgEl) {
+      imgEl.addEventListener('error', function () {
+        var vidId = imgEl.getAttribute('data-vid-thumb');
+        if (!vidId || imgEl.getAttribute('data-fallback-tried')) {
+          imgEl.style.display = 'none';
+          return;
+        }
+        imgEl.setAttribute('data-fallback-tried', '1');
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function (dataUrl) {
+              if (!dataUrl) { imgEl.style.display = 'none'; return; }
+              var vObj = (state.videos || []).find(function (x) { return x.id === vidId; });
+              if (vObj) vObj.thumbDataUrl = dataUrl;
+              var cur = document.querySelector('[data-vid-thumb="' + vidId + '"]');
+              if (cur) cur.src = dataUrl;
+            })
+            .withFailureHandler(function () { imgEl.style.display = 'none'; })
+            .apiGetPhotoData(vidId);
+        } else {
+          imgEl.style.display = 'none';
+        }
+      });
+    });
+
     var watchBtn = document.getElementById('btn-watch-video');
     if (watchBtn) watchBtn.addEventListener('click', function () {
       unlockAudio();
-      if (state.videos && state.videos.length) {
-        state.activeVideo = state.videos[0];
+      var unwatched = getUnwatchedVideos();
+      if (unwatched.length) {
+        state.activeVideo = unwatched[0];
         ensureVideoLoaded(state.activeVideo);
         render();
       }
@@ -3435,11 +3600,13 @@
 
     var dismissVidBtn = document.getElementById('btn-dismiss-video');
     if (dismissVidBtn) dismissVidBtn.addEventListener('click', function () {
-      if (state.videos && state.videos.length) {
-        var v = state.videos[0];
+      var unwatched = getUnwatchedVideos();
+      if (unwatched.length) {
+        var v = unwatched[0];
+        v.watched = true;
         if (videoBlobCache.id === v.id) revokeVideoBlob();
-        state.videos = state.videos.slice(1);
-        if (state.videos.length) ensureVideoLoaded(state.videos[0]);
+        var nextUnwatched = getUnwatchedVideos();
+        if (nextUnwatched.length) ensureVideoLoaded(nextUnwatched[0]);
         render();
         if (typeof google !== 'undefined' && google.script && google.script.run) {
           google.script.run.apiMarkVideoWatched(v.id);
@@ -3517,9 +3684,10 @@
       state.activeVideo = null;
       videoBoundEl = null;
       if (v) {
+        v.watched = true;
         if (videoBlobCache.id === v.id) revokeVideoBlob();
-        state.videos = state.videos.filter(function (x) { return x.id !== v.id; });
-        if (state.videos.length) ensureVideoLoaded(state.videos[0]);
+        var nextUnwatched = getUnwatchedVideos();
+        if (nextUnwatched.length) ensureVideoLoaded(nextUnwatched[0]);
         render();
         if (typeof google !== 'undefined' && google.script && google.script.run) {
           google.script.run.apiMarkVideoWatched(v.id);
@@ -3869,11 +4037,12 @@
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(function (list) {
         var next = list || [];
-        if (next.length > 0) ensureVideoLoaded(next[0]);
-        else revokeVideoBlob();
+        var unwatched = next.filter(function (v) { return v && !v.watched; });
+        if (unwatched.length > 0) ensureVideoLoaded(unwatched[0]);
+        else if (!state.activeVideo) revokeVideoBlob();
         if (JSON.stringify(next) === JSON.stringify(state.videos)) return;
         state.videos = next;
-        if ((state.view === 'meds' || state.view === 'photos') && !state.activeVideo) render();
+        if ((state.view === 'meds' || state.view === 'photos' || state.view === 'videos') && !state.activeVideo) render();
       }).apiGetVideos();
     }
   }
@@ -3941,7 +4110,7 @@
     var nextDy = formatDateLine(now);
     if (dy && dy.textContent !== nextDy) dy.textContent = nextDy;
 
-    var isBusyView = (state.view === 'edit' || state.view === 'settings' || state.todoPopupOpen || state.view === 'todo' || state.view === 'call');
+    var isBusyView = (state.view === 'edit' || state.view === 'settings' || state.todoPopupOpen || state.view === 'todo' || state.view === 'call' || state.view === 'videos');
     if (isBusyView && !state.activeVideo && (now.getTime() - lastUserActivityMs >= 300000)) {
       if (state.view === 'settings' || (state.view === 'edit' && state.editTab === 'settings')) {
         saveSettingsFromDom(true);
@@ -3990,7 +4159,7 @@
     lastTickDueKey = dueKey;
     lastTickWaitActive = waitActive;
 
-    if (dueChanged && dueKey && (state.view === 'todo' || state.view === 'call')) {
+    if (dueChanged && dueKey && (state.view === 'todo' || state.view === 'call' || state.view === 'videos')) {
       state.showCallOthers = false;
       state.manualView = null;
       state.dismissedDueKey = '';
