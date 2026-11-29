@@ -1388,7 +1388,7 @@
     'apiGetState', 'apiToggleDose', 'apiClearPersonLogs', 'apiSaveMed',
     'apiDeleteMed', 'apiSaveSlot', 'apiUndoHistory', 'apiSaveConfig',
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
-    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiGetAvatars'
+    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiMarkAllVideosSeen', 'apiGetAvatars'
   ];
 
   function createRunner(onOk, onErr) {
@@ -2786,8 +2786,13 @@
       );
     }
     var sortMode = state.videoSort || 'uploaded';
+    var unwatchedCount = getUnwatchedVideos().length;
+    var markAllBtnHtml = unwatchedCount > 0
+      ? '<button type="button" class="vid-sort-btn" style="background:#15803d;border-color:#86efac;margin-right:auto" id="btn-mark-all-videos-seen">✓ Mark All Seen (' + unwatchedCount + ')</button>'
+      : '';
     var toolbarHtml =
       '<div class="videos-toolbar">' +
+        markAllBtnHtml +
         '<span class="videos-sort-lbl">Sort:</span>' +
         '<button type="button" class="vid-sort-btn' + (sortMode === 'uploaded' ? ' active' : '') + '" data-vid-sort="uploaded">Upload Date</button>' +
         '<button type="button" class="vid-sort-btn' + (sortMode === 'viewed' ? ' active' : '') + '" data-vid-sort="viewed">Most Recently Viewed</button>' +
@@ -2823,6 +2828,9 @@
         '<div style="display:flex;gap:10px">' +
           '<button type="button" class="sm-btn blue" id="btn-watch-video">Watch</button>' +
           '<button type="button" class="sm-btn" style="background:#4b5563" id="btn-dismiss-video">Dismiss</button>' +
+          (unwatched.length > 1
+            ? '<button type="button" class="sm-btn" style="background:#15803d" id="btn-dismiss-all-videos">✓ Mark All Seen (' + unwatched.length + ')</button>'
+            : '') +
         '</div>' +
       '</div>'
     );
@@ -3700,6 +3708,30 @@
         render();
       }
     });
+
+    var markAllSeenNow = function () {
+      var maxCms = 0;
+      (state.videos || []).forEach(function (v) {
+        if (v) {
+          v.watched = true;
+          if ((v.createdMs || 0) > maxCms) maxCms = v.createdMs;
+        }
+      });
+      if (!state.activeVideo) revokeVideoBlob();
+      render();
+      showToast('All videos marked as seen');
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withFailureHandler(function () { showToast('Could not save — check Wi-Fi'); })
+          .apiMarkAllVideosSeen(maxCms);
+      }
+    };
+
+    var markAllSeenBtn = document.getElementById('btn-mark-all-videos-seen');
+    if (markAllSeenBtn) markAllSeenBtn.addEventListener('click', markAllSeenNow);
+
+    var dismissAllVidsBtn = document.getElementById('btn-dismiss-all-videos');
+    if (dismissAllVidsBtn) dismissAllVidsBtn.addEventListener('click', markAllSeenNow);
 
     document.querySelectorAll('[data-vid-sort]').forEach(function (btn) {
       btn.addEventListener('click', function () {

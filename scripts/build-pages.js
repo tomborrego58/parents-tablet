@@ -73,7 +73,7 @@ const shim = `<script>
     'apiGetState', 'apiToggleDose', 'apiClearPersonLogs', 'apiSaveMed',
     'apiDeleteMed', 'apiSaveSlot', 'apiUndoHistory', 'apiSaveConfig',
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
-    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiGetAvatars'
+    'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiMarkAllVideosSeen', 'apiGetAvatars'
   ];
 
   function createRunner(onOk, onErr) {

@@ -50,6 +50,7 @@ function dispatchApi_(action, args) {
     case 'apiGetVideos': return apiGetVideos();
     case 'apiGetVideoData': return apiGetVideoData(a[0]);
     case 'apiMarkVideoWatched': return apiMarkVideoWatched(a[0], a[1]);
+    case 'apiMarkAllVideosSeen': return apiMarkAllVideosSeen(a[0]);
     case 'apiGetAvatars': return apiGetAvatars();
     default: throw new Error('Unknown action: ' + action);
   }
@@ -130,6 +131,10 @@ function apiGetVideoData(fileId) {
 
 function apiMarkVideoWatched(videoId, wasViewed) {
   return markVideoWatched(videoId, wasViewed);
+}
+
+function apiMarkAllVideosSeen(maxCreatedMs) {
+  return markAllVideosSeen(maxCreatedMs);
 }
 
 function apiGetAvatars() {
