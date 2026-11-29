@@ -337,7 +337,7 @@ function getDriveVideos() {
         var url = 'https://www.googleapis.com/drive/v3/files'
           + '?q=' + encodeURIComponent(q)
           + '&orderBy=' + encodeURIComponent('createdTime desc')
-          + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,createdTime)')
+          + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,createdTime,size)')
           + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true'
           + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
         var resp = UrlFetchApp.fetch(url, {
@@ -357,6 +357,7 @@ function getDriveVideos() {
           return {
             id: f.id,
             name: cleanVideoTitle_(f.name),
+            sizeBytes: parseInt(f.size || '0', 10) || 0,
             createdMs: cms,
             lastViewedMs: viewedMap[f.id] || 0,
             dateStr: formatShortVideoDate_(cms),
@@ -384,6 +385,7 @@ function getDriveVideos() {
         rawList.push({
           id: id,
           name: cleanVideoTitle_(f.getName()),
+          sizeBytes: f.getSize ? (f.getSize() || 0) : 0,
           createdMs: cms2,
           lastViewedMs: viewedMap[id] || 0,
           dateStr: formatShortVideoDate_(cms2),

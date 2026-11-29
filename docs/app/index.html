@@ -417,6 +417,33 @@
     padding: 0 6px;
     white-space: nowrap;
   }
+  @keyframes vidSpin {
+    to { transform: rotate(360deg); }
+  }
+  .vid-spinner {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 6px solid rgba(255, 255, 255, 0.22);
+    border-top-color: #38bdf8;
+    animation: vidSpin 0.85s linear infinite;
+    margin-bottom: 16px;
+  }
+  .vid-load-track {
+    width: 300px;
+    max-width: 80%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .vid-load-bar {
+    height: 100%;
+    background: #38bdf8;
+    border-radius: 999px;
+    transition: width 0.45s ease;
+  }
   .videos-page {
     flex: 1;
     min-height: 0;
@@ -1478,16 +1505,54 @@
   var lastUserActivityMs = Date.now();
   var activeSpeechRec = null;
   var failedLoadCount = 0;
-  var videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false };
+  var videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false, startMs: 0, estSec: 6 };
+  var videoLoadUiTimer = null;
   var videoVolLevel = 1.0;
   var videoGainNode = null;
   var videoBoundEl = null;
 
+  function stopVideoLoadUiTimer() {
+    if (videoLoadUiTimer) {
+      clearInterval(videoLoadUiTimer);
+      videoLoadUiTimer = null;
+    }
+  }
+
+  function estimateVideoLoadSec(v) {
+    var mb = ((v && v.sizeBytes) ? v.sizeBytes : (8 * 1048576)) / 1048576;
+    return Math.max(3, Math.min(25, Math.round(mb * 0.45 + 2.5)));
+  }
+
+  function getVideoLoadingSnapshot() {
+    var est = videoBlobCache.estSec || 6;
+    var elapsed = videoBlobCache.startMs ? ((Date.now() - videoBlobCache.startMs) / 1000) : 0;
+    var rem = Math.max(0, Math.ceil(est - elapsed));
+    var pct = Math.max(8, Math.min(94, Math.round((elapsed / est) * 90)));
+    var label = rem > 0 ? ('Loading video… ~' + rem + 's') : 'Almost ready…';
+    return { label: label, pct: pct };
+  }
+
+  function startVideoLoadUiTimer() {
+    stopVideoLoadUiTimer();
+    videoLoadUiTimer = setInterval(function () {
+      if (!state.activeVideo || !videoBlobCache.loading) {
+        stopVideoLoadUiTimer();
+        return;
+      }
+      var snap = getVideoLoadingSnapshot();
+      var txtEl = document.getElementById('vid-load-text');
+      if (txtEl) txtEl.textContent = snap.label;
+      var barEl = document.getElementById('vid-load-bar');
+      if (barEl) barEl.style.width = snap.pct + '%';
+    }, 500);
+  }
+
   function revokeVideoBlob() {
+    stopVideoLoadUiTimer();
     if (videoBlobCache.blobUrl) {
       try { URL.revokeObjectURL(videoBlobCache.blobUrl); } catch (e) {}
     }
-    videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false };
+    videoBlobCache = { id: '', blobUrl: '', fallbackIframe: false, loading: false, startMs: 0, estSec: 6 };
   }
 
   function formatVidSec(sec) {
@@ -1526,11 +1591,15 @@
     revokeVideoBlob();
     videoBlobCache.id = v.id;
     videoBlobCache.loading = true;
+    videoBlobCache.startMs = Date.now();
+    videoBlobCache.estSec = estimateVideoLoadSec(v);
+    if (state.activeVideo && state.activeVideo.id === v.id) startVideoLoadUiTimer();
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run
         .withSuccessHandler(function (res) {
           if (videoBlobCache.id !== v.id) return;
           videoBlobCache.loading = false;
+          stopVideoLoadUiTimer();
           if (res && res.b64) {
             try {
               var bin = atob(res.b64);
@@ -1549,6 +1618,7 @@
         .withFailureHandler(function () {
           if (videoBlobCache.id !== v.id) return;
           videoBlobCache.loading = false;
+          stopVideoLoadUiTimer();
           videoBlobCache.fallbackIframe = true;
           if (state.activeVideo && state.activeVideo.id === v.id) render();
         })
@@ -2763,6 +2833,7 @@
     unlockAudio();
     state.activeVideo = v;
     ensureVideoLoaded(v);
+    if (videoBlobCache.id === v.id && videoBlobCache.loading) startVideoLoadUiTimer();
     v.watched = true;
     v.lastViewedMs = Date.now();
     if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -2793,8 +2864,13 @@
       mediaHtml =
         '<iframe src="' + esc(v.previewUrl) + '" style="width:100%;height:560px;max-height:68vh;border:none;border-radius:14px;background:#000" allow="autoplay"></iframe>';
     } else {
+      var snap = getVideoLoadingSnapshot();
       mediaHtml =
-        '<div style="width:100%;height:500px;max-height:64vh;border-radius:14px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">Loading family video…</div>';
+        '<div style="width:100%;height:500px;max-height:64vh;border-radius:14px;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;font-weight:800">' +
+          '<div class="vid-spinner"></div>' +
+          '<div id="vid-load-text">' + esc(snap.label) + '</div>' +
+          '<div class="vid-load-track"><div class="vid-load-bar" id="vid-load-bar" style="width:' + snap.pct + '%"></div></div>' +
+        '</div>';
     }
     return (
       '<div class="dlg"><div class="c" style="max-width:1160px;width:96%;padding:14px 20px">' +

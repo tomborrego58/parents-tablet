@@ -406,6 +406,33 @@
     padding: 0 6px;
     white-space: nowrap;
   }
+  @keyframes vidSpin {
+    to { transform: rotate(360deg); }
+  }
+  .vid-spinner {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 6px solid rgba(255, 255, 255, 0.22);
+    border-top-color: #38bdf8;
+    animation: vidSpin 0.85s linear infinite;
+    margin-bottom: 16px;
+  }
+  .vid-load-track {
+    width: 300px;
+    max-width: 80%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .vid-load-bar {
+    height: 100%;
+    background: #38bdf8;
+    border-radius: 999px;
+    transition: width 0.45s ease;
+  }
   .videos-page {
     flex: 1;
     min-height: 0;
