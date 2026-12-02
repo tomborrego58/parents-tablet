@@ -9,6 +9,13 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 const styles = fs.readFileSync(path.join(root, 'src', 'Styles.html'), 'utf8');
 const appScript = fs.readFileSync(path.join(root, 'src', 'App.html'), 'utf8');
+const dataScript = fs.readFileSync(path.join(root, 'src', 'Data.js'), 'utf8');
+
+const serverVerMatch = dataScript.match(/APP_BUILD_VERSION\s*=\s*(\d+)/);
+const clientVerMatch = appScript.match(/CLIENT_BUILD_VERSION\s*=\s*(\d+)/);
+if (!serverVerMatch || !clientVerMatch || serverVerMatch[1] !== clientVerMatch[1]) {
+  throw new Error('Build version mismatch between src/Data.js (APP_BUILD_VERSION) and src/App.html (CLIENT_BUILD_VERSION)');
+}
 
 const shim = `<script>
 (function () {
@@ -23,7 +30,7 @@ const shim = `<script>
   if (paramApi && paramApi.indexOf('https://script.google.com/') === 0) {
     localStorage.setItem(STORAGE_KEY, paramApi.trim());
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
-  } else if (paramToken) {
+  } else if (paramToken || params.get('_v')) {
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
   }
 
