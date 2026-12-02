@@ -1338,7 +1338,7 @@
   if (paramApi && paramApi.indexOf('https://script.google.com/') === 0) {
     localStorage.setItem(STORAGE_KEY, paramApi.trim());
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
-  } else if (paramToken) {
+  } else if (paramToken || params.get('_v')) {
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
   }
 
@@ -1441,7 +1441,14 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
+  var CLIENT_BUILD_VERSION = 62;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  try {
+    if (typeof fully !== 'undefined' && typeof fully.setBooleanSetting === 'function') {
+      fully.setBooleanSetting('disableVolumeButtons', false);
+    }
+  } catch (e) {}
 
   var state = {
     slots: [],
@@ -2335,8 +2342,11 @@
         '</div>' +
         '<div class="settings-col">' +
           '<div class="lbl">Video Messages Drive Folder URL / ID</div><input class="field" id="s-videoFolderId" value="' + esc(c.videoFolderId) + '">' +
-          '<div class="lbl">Tablet Wi-Fi</div>' +
-          '<a class="btn photos" style="height:62px;text-decoration:none;margin-top:4px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Open Wi-Fi Networks</a>' +
+          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
+          '<div style="display:flex;gap:10px;margin-top:4px">' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
+            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       (state.view === 'settings'
@@ -3951,6 +3961,14 @@
       }
     });
 
+    var openSoundBtn = document.getElementById('btn-open-sound');
+    if (openSoundBtn) openSoundBtn.addEventListener('click', function (ev) {
+      if (!/Android/i.test(navigator.userAgent || '')) {
+        ev.preventDefault();
+        showToast('Use this button on the Samsung tablet to adjust volume');
+      }
+    });
+
     var addMeetBtn = document.getElementById('btn-add-meet');
     if (addMeetBtn) addMeetBtn.addEventListener('click', function () {
       var contacts = readMeetContactsFromDom();
@@ -4224,6 +4242,21 @@
           loadRetryMs = 5000;
           if (loadRetryTimer) { clearTimeout(loadRetryTimer); loadRetryTimer = null; }
           if (state.todoPopupOpen || state.view === 'edit' || state.view === 'settings' || state.activeVideo || doseInFlight || doseQueue.length) return;
+          if (res && res.appBuildVersion && res.appBuildVersion > CLIENT_BUILD_VERSION) {
+            var canReload = true;
+            try {
+              var prevGuard = JSON.parse(sessionStorage.getItem('pt_reload_guard') || '{}');
+              if (prevGuard.v === res.appBuildVersion && (Date.now() - (prevGuard.ts || 0)) < 600000) {
+                canReload = false;
+              } else {
+                sessionStorage.setItem('pt_reload_guard', JSON.stringify({ v: res.appBuildVersion, ts: Date.now() }));
+              }
+            } catch (e) {}
+            if (canReload) {
+              window.location.replace(window.location.pathname + '?_v=' + res.appBuildVersion);
+              return;
+            }
+          }
           var curLocalDay = todayISO();
           if (res && res.todayKey && res.todayKey !== curLocalDay) {
             res.todayKey = curLocalDay;

@@ -19,6 +19,7 @@ var STORE_KEYS = {
 };
 
 var RETENTION_DAYS = 90;
+var APP_BUILD_VERSION = 62;
 
 function getDefaultConfig_() {
   return {
@@ -369,6 +370,7 @@ function getAppState(nowOpt, dateKeyOpt) {
     todayLogs: todayLogs,
     todayKey: todayKey,
     serverNowMs: now.getTime(),
+    appBuildVersion: APP_BUILD_VERSION,
     config: getConfig_(props),
     history: history,
     todos: readJson_(props, STORE_KEYS.TODOS, []),
@@ -663,6 +665,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     STORE_KEYS: STORE_KEYS,
     RETENTION_DAYS: RETENTION_DAYS,
+    APP_BUILD_VERSION: APP_BUILD_VERSION,
     getDefaultConfig_: getDefaultConfig_,
     isMedScheduledForDate: isMedScheduledForDate,
     getAppState: getAppState,
