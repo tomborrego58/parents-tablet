@@ -7,7 +7,7 @@
   <style>
     @page {
       size: letter portrait;
-      margin: 0.34in 0.42in;
+      margin: 0.32in 0.4in;
     }
     * { box-sizing: border-box; }
     body {
@@ -16,7 +16,7 @@
       background: #f1f5f9;
       color: #111827;
       font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-      line-height: 1.32;
+      line-height: 1.3;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -47,13 +47,13 @@
       margin: 0 auto;
       background: #ffffff;
       border-radius: 16px;
-      padding: 18px 22px;
+      padding: 16px 20px;
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
     }
     header {
       border-bottom: 3px solid #241773;
-      padding-bottom: 7px;
-      margin-bottom: 10px;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -61,7 +61,7 @@
     }
     header h1 {
       margin: 0;
-      font-size: 25px;
+      font-size: 24.5px;
       font-weight: 900;
       color: #241773;
       letter-spacing: -0.3px;
@@ -72,15 +72,36 @@
       color: #374151;
     }
     .intro {
-      font-size: 15.2px;
-      margin: 0 0 9px;
+      font-size: 14.8px;
+      margin: 0 0 7px;
       color: #1f2937;
+    }
+    .tabs-preview {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      background: #ebe6db;
+      border: 1.5px solid #d7d0c2;
+      border-radius: 10px;
+      padding: 5px 7px;
+      margin-bottom: 8px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .tabs-preview span {
+      background: #fff;
+      border: 2px solid #2f5fb3;
+      border-radius: 7px;
+      padding: 3px 4px;
+      color: #111827;
+      white-space: nowrap;
     }
     .section {
       border: 2px solid #cbd5e1;
       border-radius: 12px;
-      padding: 8px 13px;
-      margin-bottom: 8px;
+      padding: 7px 12px;
+      margin-bottom: 7px;
     }
     .section.meds { border-color: #2f5fb3; background: #f8fafc; }
     .section.pics { border-color: #6d28d9; background: #faf5ff; }
@@ -90,14 +111,14 @@
     .sec-head {
       display: flex;
       align-items: center;
-      gap: 9px;
-      margin-bottom: 4px;
+      gap: 8px;
+      margin-bottom: 3.5px;
     }
     .tab-pill {
       display: inline-block;
-      padding: 3px 11px;
+      padding: 2.5px 10px;
       border-radius: 999px;
-      font-size: 16px;
+      font-size: 15.2px;
       font-weight: 900;
       color: #fff;
     }
@@ -107,16 +128,16 @@
     .todo .tab-pill { background: #b45309; }
 
     .sec-title {
-      font-size: 16.8px;
+      font-size: 16.2px;
       font-weight: 800;
       color: #111827;
     }
     ul {
       margin: 0;
-      padding-left: 20px;
-      font-size: 15px;
+      padding-left: 19px;
+      font-size: 14.5px;
     }
-    li { margin-bottom: 3.5px; }
+    li { margin-bottom: 3px; }
     li:last-child { margin-bottom: 0; }
 
     .key {
@@ -126,7 +147,7 @@
       border-radius: 6px;
       padding: 0 6px;
       font-weight: 800;
-      font-size: 14px;
+      font-size: 13.5px;
       color: #0f172a;
       white-space: nowrap;
     }
@@ -134,66 +155,67 @@
     .key.blue  { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; }
     .key.dark  { background: #1e293b; border-color: #0f172a; color: #ffffff; }
     .key.gold  { background: #fef08a; border-color: #ca8a04; color: #713f12; }
+    .key.red   { background: #dc2626; border-color: #991b1b; color: #ffffff; }
 
     .bottom-grid {
       display: grid;
       grid-template-columns: 1.55fr 1fr;
-      gap: 9px;
-      margin-top: 8px;
+      gap: 8px;
+      margin-top: 7px;
     }
     .home-tip {
       border: 2.5px solid #1e293b;
       background: #f8fafc;
       border-radius: 12px;
-      padding: 9px 12px;
-      font-size: 14.6px;
+      padding: 8px 11px;
+      font-size: 14.2px;
     }
     .home-tip-title {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 900;
       color: #0f172a;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .home-icons-row {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 5px;
+      gap: 10px;
+      margin-bottom: 4px;
     }
     .icon-badge {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       background: #ffffff;
       border: 1.5px solid #cbd5e1;
       border-radius: 10px;
-      padding: 4px 9px;
+      padding: 3px 8px;
       font-weight: 800;
-      font-size: 14px;
+      font-size: 13.5px;
       color: #111827;
     }
     .wifi-tip {
       border: 2px solid #0284c7;
       background: #f0f9ff;
       border-radius: 12px;
-      padding: 9px 12px;
-      font-size: 14.6px;
+      padding: 8px 11px;
+      font-size: 14.2px;
     }
     .wifi-tip-title {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 900;
       color: #075985;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     footer {
-      margin-top: 8px;
+      margin-top: 7px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12.8px;
+      font-size: 12.5px;
       color: #4b5563;
       border-top: 1px solid #cbd5e1;
-      padding-top: 6px;
+      padding-top: 5px;
     }
     @media print {
       body { background: #fff; padding: 0; }
@@ -215,8 +237,16 @@
     </header>
 
     <p class="intro">
-      Leave the tablet plugged into its stand — the screen stays on all day by itself. Tap any of the <strong>big tabs across the top</strong> to switch screens anytime:
+      Leave the tablet plugged into its stand — the screen stays on all day by itself. Tap any of the <strong>6 big tabs across the top</strong> anytime:
     </p>
+    <div class="tabs-preview">
+      <span>💊 Meds</span>
+      <span>📝 To Do List</span>
+      <span>📞 Call</span>
+      <span><svg width="14" height="10" viewBox="0 0 28 20" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="19" rx="5" fill="#dc2626"/><polygon points="11,5 11,15 19.5,10" fill="#fff"/></svg>Videos</span>
+      <span>🖼️ Pictures</span>
+      <span>⚙️ Settings</span>
+    </div>
 
     <div class="section meds">
       <div class="sec-head">
@@ -224,8 +254,8 @@
         <span class="sec-title">Daily Medication Checklists</span>
       </div>
       <ul>
-        <li><strong>Automatic reminder:</strong> When pills are due, the screen switches to your lists automatically and plays a gentle chime. Tap <span class="key gold">Snooze</span> for 10 more minutes or <span class="key dark">Dismiss</span> for today.</li>
-        <li><strong>Check off each pill:</strong> Tap the <strong>big square box</strong> next to each pill you take — it turns <span class="key green">✓</span> green. Tap again if checked by mistake.</li>
+        <li><strong>Automatic reminder:</strong> When pills are due, the screen switches to your lists and plays a gentle chime. Tap <span class="key gold">Snooze</span> for 10 more minutes or <span class="key dark">Dismiss</span> for today.</li>
+        <li><strong>Check off each pill:</strong> Tap the <strong>big square box</strong> next to each pill you take — it turns <span class="key green">✓</span> green. Tap again to undo, or tap <span class="key">+ Expand</span> to review finished slots.</li>
         <li><strong>Gene's 2-hour morning wait:</strong> After checking your <em>Wake up</em> pill, wait <strong>2 hours</strong> before Morning pills — a yellow banner shows the exact time!</li>
         <li><strong>Edit pills or alarm times:</strong> Tap <span class="key">Edit</span> at the top of Gene's or Peggy's column <em>(Tom gets an email copy of every change)</em>.</li>
       </ul>
@@ -233,13 +263,13 @@
 
     <div class="section pics">
       <div class="sec-head">
+        <span class="tab-pill" style="background:#dc2626"><svg width="15" height="11" viewBox="0 0 28 20" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="19" rx="5" fill="#dc2626" stroke="#ffffff" stroke-width="2"/><polygon points="11,5.2 11,14.8 19.5,10" fill="#ffffff"/></svg>Videos</span>
         <span class="tab-pill">🖼️ Pictures</span>
-        <span class="tab-pill" style="background:#dc2626"><svg width="16" height="12" viewBox="0 0 28 20" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="19" rx="5" fill="#dc2626" stroke="#ffffff" stroke-width="2"/><polygon points="11,5.2 11,14.8 19.5,10" fill="#ffffff"/></svg>Videos</span>
-        <span class="sec-title">Family Photos &amp; Videos</span>
+        <span class="sec-title">Family Videos &amp; Photo Slideshow</span>
       </div>
       <ul>
-        <li><strong>Pause or go back on photos:</strong> Use bottom buttons: <span class="key dark">◀ Back</span> to re-view, <span class="key dark">⏸ Pause</span> to hold on a photo <em>(tap <span class="key green">▶ Play</span> to resume)</em>, or <span class="key dark">Next ▶</span>. Switch albums (<span class="key blue">All</span>, <span class="key dark">Boys</span>, etc.) on the <strong>left side</strong>.</li>
-        <li><strong>Family videos:</strong> Tap <span class="key blue">Watch</span> when a <em>New Family Video</em> banner pops up, or tap the <strong>Videos</strong> tab anytime to watch or re-watch clips (with <span class="key dark">⏸ Pause</span>, <span class="key dark">⏪ -10s</span>, <span class="key dark">⏩ +10s</span>, and <span class="key dark">🔊 Vol</span> controls below).</li>
+        <li><strong>Family videos:</strong> Tap <span class="key blue">Watch</span> (or <span class="key dark">Dismiss</span>) when a <em>New Family Video</em> banner appears, or tap the <strong>Videos</strong> tab anytime to scroll through all clips (sort by <span class="key blue">Upload Date</span> or <span class="key dark">Most Recently Viewed</span>). Use <span class="key dark">⏪ -10s</span> <span class="key blue">⏸ Pause</span> <span class="key dark">⏩ +10s</span> <span class="key dark">🔉 Vol − / +</span> below the video, and tap <span class="key red">✕</span> at top right to close.</li>
+        <li><strong>Photo slideshow:</strong> Plays automatically! Use bottom buttons (<span class="key dark">◀ Back</span>, <span class="key dark">⏸ Pause</span> / <span class="key green">▶ Play</span>, <span class="key dark">Next ▶</span>) or switch albums (<span class="key blue">All</span>, <span class="key dark">Boys</span>, etc.) on the <strong>left side</strong>.</li>
       </ul>
     </div>
 
@@ -250,7 +280,7 @@
       </div>
       <ul>
         <li>Tap <span class="key green">📞 Phone</span> under a family member's photo for a speakerphone voice call, or <span class="key blue">📹 Video</span> for a Google Meet video call (then tap their photo in Meet).</li>
-        <li>Tap <span class="key green">📞 Phone</span> under <strong>New</strong> to dial any phone number on a big keypad.</li>
+        <li>Tap <span class="key green">📞 Phone</span> under <strong>New</strong> to dial any phone number on a big keypad. <em>(Use the physical Volume buttons on the edge of the tablet anytime to adjust loudness.)</em></li>
       </ul>
     </div>
 
@@ -260,7 +290,7 @@
         <span class="sec-title">Shared Reminders &amp; Notes</span>
       </div>
       <ul>
-        <li>Tap <span class="key green">Add</span> to type a note, or tap <span class="key">🎤 Voice</span> to speak a reminder out loud! Tap <span class="key blue">✎ Edit</span> to change a task, or tap its square box to check it off.</li>
+        <li>Tap <span class="key green">Add</span> to type a note, or tap <span class="key">🎤 Voice</span> to speak a reminder out loud! Tap <span class="key blue">✎ Edit</span> to update a task, <span class="key red">✕</span> to delete, or tap its square box to check it off.</li>
       </ul>
     </div>
 
@@ -270,7 +300,7 @@
         <div class="home-icons-row">
           <!-- Picture 1: Floating clear circle with a rounded square inside -->
           <span class="icon-badge">
-            <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
               <circle cx="18" cy="18" r="16.5" fill="rgba(255,255,255,0.85)" stroke="#334155" stroke-width="2.2"/>
               <rect x="11" y="11" width="14" height="14" rx="4.2" fill="none" stroke="#0f172a" stroke-width="2.6"/>
             </svg>
@@ -279,7 +309,7 @@
           <span style="font-weight:800;color:#475569">OR</span>
           <!-- Picture 2: Bottom bar rounded-square Home button -->
           <span class="icon-badge">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
               <rect x="9" y="9" width="14" height="14" rx="4.5" fill="none" stroke="#0f172a" stroke-width="2.6"/>
             </svg>
             <span>Bottom Center Home</span>
