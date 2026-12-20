@@ -1,7 +1,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 63;
+  var CLIENT_BUILD_VERSION = 64;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -843,13 +843,15 @@
         ? (mc.name.toLowerCase() === 'tom' ? (c.alertEmail || '') : (mc.name.toLowerCase() === 'katie' ? (c.katieEmail || '') : ''))
         : '';
       return (
-        '<div class="meet-row" data-meet-idx="' + idx + '">' +
-          '<input class="field name-in" data-meet-name="' + idx + '" value="' + esc(mc.name) + '" placeholder="Name">' +
-          '<input class="field phone-in" data-meet-phone="' + idx + '" value="' + esc(mc.phone || '') + '" placeholder="Phone (tel)">' +
-          '<input class="field email-in" type="email" data-meet-email="' + idx + '" value="' + esc(mc.email || fallbackEmail) + '" placeholder="Gmail (for Meet)">' +
-          '<input class="field url-in" data-meet-url="' + idx + '" value="' + esc(mc.url || '') + '" placeholder="Meet URL (optional)">' +
-          '<input class="field photo-in" data-meet-photo="' + idx + '" value="' + esc(mc.photoUrl || '') + '" placeholder="Photo URL (optional)">' +
-          (idx >= 4 ? '<button type="button" class="sm-btn red" data-del-meet="' + idx + '">✕</button>' : '') +
+        '<div class="meet-card" data-meet-idx="' + idx + '">' +
+          '<div class="meet-card-top">' +
+            '<input class="field name-in" data-meet-name="' + idx + '" value="' + esc(mc.name) + '" placeholder="Name">' +
+            '<input class="field phone-in" data-meet-phone="' + idx + '" value="' + esc(mc.phone || '') + '" placeholder="Phone Number">' +
+            (idx >= 4 ? '<button type="button" class="sm-btn red" data-del-meet="' + idx + '" title="Remove person">✕</button>' : '') +
+          '</div>' +
+          '<input class="field" type="email" data-meet-email="' + idx + '" value="' + esc(mc.email || fallbackEmail) + '" placeholder="Email / Gmail (for Meet)">' +
+          '<input class="field" data-meet-url="' + idx + '" value="' + esc(mc.url || '') + '" placeholder="Google Meet URL (optional)">' +
+          '<input class="field" data-meet-photo="' + idx + '" value="' + esc(mc.photoUrl || '') + '" placeholder="Google Drive Picture URL (optional)">' +
         '</div>'
       );
     }).join('');
@@ -889,13 +891,15 @@
       '<hr class="settings-divider">' +
       '<div class="settings-grid">' +
         '<div class="settings-col">' +
-          '<div class="lbl">Call Contacts (Phone, Gmail for Meet &amp; Photo)</div>' +
+          '<div class="lbl">Call Contacts (Phone, Email, Meet &amp; Picture)</div>' +
           meetRowsHtml +
           '<div style="margin-top:8px"><button type="button" class="sm-btn blue" id="btn-add-meet">+ Add New Person</button></div>' +
         '</div>' +
         '<div class="settings-col">' +
           '<div class="lbl">Drive Photo Folder URL / ID</div><input class="field" id="s-driveFolderId" value="' + esc(c.driveFolderId) + '">' +
           '<div class="lbl">Picture Cycle Time (seconds)</div><input class="field" id="s-photoCycleSec" type="number" min="2" max="120" value="' + esc(c.photoCycleSec || 6) + '">' +
+          '<div class="lbl">Video Messages Drive Folder URL / ID</div><input class="field" id="s-videoFolderId" value="' + esc(c.videoFolderId) + '">' +
+          '<div class="lbl">Family Tree Drive Folder URL / ID (.html files)</div><input class="field" id="s-treeFolderId" value="' + esc(c.treeFolderId || '') + '">' +
           '<div class="lbl">Optional Text Gateway Email</div><input class="field" id="s-smsGatewayEmail" value="' + esc(c.smsGatewayEmail) + '">' +
         '</div>' +
       '</div>' +
@@ -906,8 +910,6 @@
           '<div class="lbl">Doctor Phone Number</div><input class="field" id="s-doctorPhone" value="' + esc(c.doctorPhone) + '" placeholder="e.g. 302-555-1234">' +
         '</div>' +
         '<div class="settings-col">' +
-          '<div class="lbl">Video Messages Drive Folder URL / ID</div><input class="field" id="s-videoFolderId" value="' + esc(c.videoFolderId) + '">' +
-          '<div class="lbl">Family Tree Drive Folder URL / ID (.html files)</div><input class="field" id="s-treeFolderId" value="' + esc(c.treeFolderId || '') + '">' +
           '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
           '<div style="display:flex;gap:10px;margin-top:4px">' +
             '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
@@ -3211,9 +3213,14 @@
     var addMeetBtn = document.getElementById('btn-add-meet');
     if (addMeetBtn) addMeetBtn.addEventListener('click', function () {
       var contacts = readMeetContactsFromDom();
+      var newIdx = contacts.length;
       contacts.push({ name: '', phone: '', email: '', url: '', photoUrl: '' });
       state.config.meetContacts = contacts;
       render();
+      setTimeout(function () {
+        var inp = document.querySelector('[data-meet-name="' + newIdx + '"]');
+        if (inp) inp.focus();
+      }, 40);
     });
 
     document.querySelectorAll('[data-del-meet]').forEach(function (el) {
