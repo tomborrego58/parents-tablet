@@ -19,7 +19,7 @@ var STORE_KEYS = {
 };
 
 var RETENTION_DAYS = 90;
-var APP_BUILD_VERSION = 64;
+var APP_BUILD_VERSION = 65;
 
 function getDefaultConfig_() {
   return {

@@ -1,7 +1,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 64;
+  var CLIENT_BUILD_VERSION = 65;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -1762,12 +1762,9 @@
       ensureTreeHtmlLoaded(activeId);
     }
 
-    var pillsHtml = '';
-    if (list.length > 1) {
-      pillsHtml = list.map(function (t) {
-        return '<button type="button" class="tree-file-pill' + (t.id === activeId ? ' on' : '') + '" data-tree-file="' + esc(t.id) + '">🌳 ' + esc(t.name) + '</button>';
-      }).join('');
-    }
+    var pillsHtml = list.map(function (t) {
+      return '<button type="button" class="tree-file-pill' + (t.id === activeId ? ' on' : '') + '" data-tree-file="' + esc(t.id) + '">🌳 ' + esc(t.name) + '</button>';
+    }).join('');
     if (entry && entry.dataset && entry.dataset.length > 1) {
       pillsHtml += entry.dataset.map(function (b, idx) {
         return '<button type="button" class="tree-file-pill' + (idx === (state.activeTreeBranch || 0) ? ' on' : '') + '" data-tree-branch="' + idx + '">' + esc(b.h || ('Branch ' + (idx + 1))) + '</button>';
@@ -1776,13 +1773,11 @@
 
     var toolbarHtml =
       '<div class="tree-toolbar">' +
-        pillsHtml +
-        (pillsHtml ? '<div style="width:2px;height:32px;background:#cfc5b6;margin:0 2px"></div>' : '') +
         '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-out">🔍 − Zoom Out</button>' +
         '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-in">🔍 + Zoom In</button>' +
-        '<button type="button" class="tree-btn" id="btn-tree-home">🏠 Back to Home</button>' +
         '<button type="button" class="tree-btn" id="btn-tree-fit">⛶ Whole Tree</button>' +
-      '</div>';
+      '</div>' +
+      (pillsHtml ? '<div class="tree-files-bar">' + pillsHtml + '</div>' : '');
 
     if (!entry) {
       return (
