@@ -53,6 +53,9 @@ function dispatchApi_(action, args) {
     case 'apiMarkAllVideosSeen': return apiMarkAllVideosSeen(a[0]);
     case 'apiGetTrees': return apiGetTrees();
     case 'apiGetTreeHtml': return apiGetTreeHtml(a[0]);
+    case 'apiSaveGreetings': return apiSaveGreetings(a[0]);
+    case 'apiGetRavensSchedule': return apiGetRavensSchedule(a[0]);
+    case 'apiGetGreetingPhoto': return apiGetGreetingPhoto(a[0]);
     case 'apiGetAvatars': return apiGetAvatars();
     default: throw new Error('Unknown action: ' + action);
   }
@@ -145,6 +148,18 @@ function apiGetTrees() {
 
 function apiGetTreeHtml(fileId) {
   return getTreeHtml(fileId);
+}
+
+function apiSaveGreetings(list) {
+  return saveGreetings(list);
+}
+
+function apiGetRavensSchedule(forceRefresh) {
+  return getRavensSchedule(forceRefresh);
+}
+
+function apiGetGreetingPhoto(photoUrl) {
+  return getGreetingPhotoData(photoUrl);
 }
 
 function apiGetAvatars() {

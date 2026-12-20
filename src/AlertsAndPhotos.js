@@ -545,6 +545,169 @@ function getTreeHtml(fileId) {
   }
 }
 
+function formatEtDateAndTime_(isoStr) {
+  if (!isoStr) return null;
+  var norm = String(isoStr).replace(/T(\d{2}:\d{2})Z$/, 'T$1:00Z');
+  var dt = new Date(norm);
+  if (isNaN(dt.getTime())) return null;
+  if (typeof Utilities !== 'undefined' && Utilities.formatDate) {
+    var dKey = Utilities.formatDate(dt, 'America/New_York', 'yyyy-MM-dd');
+    var hhmm = Utilities.formatDate(dt, 'America/New_York', 'HH:mm');
+    var tStr = (hhmm === '00:00') ? 'Time TBD' : Utilities.formatDate(dt, 'America/New_York', 'h:mm a');
+    return { dateISO: dKey, timeStr: tStr };
+  }
+  try {
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: 'numeric', minute: '2-digit', hour12: false
+    }).formatToParts(dt);
+    var map = {};
+    parts.forEach(function (p) { map[p.type] = p.value; });
+    var h24 = parseInt(map.hour || '0', 10) % 24;
+    var min = map.minute || '00';
+    var dateISO = map.year + '-' + map.month + '-' + map.day;
+    if (h24 === 0 && min === '00') return { dateISO: dateISO, timeStr: 'Time TBD' };
+    var ap = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = (h24 % 12) || 12;
+    return { dateISO: dateISO, timeStr: h12 + ':' + min + ' ' + ap };
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseEspnRavensEvents_(events, isPostseason) {
+  if (!Array.isArray(events)) return [];
+  var out = [];
+  events.forEach(function (ev) {
+    var dtInfo = formatEtDateAndTime_(ev && ev.date);
+    if (!dtInfo) return;
+    var comp = (ev.competitions && ev.competitions[0]) || {};
+    var competitors = comp.competitors || [];
+    var oppName = '';
+    var isAway = false;
+    competitors.forEach(function (c) {
+      var abbr = (c && c.team && c.team.abbreviation) || '';
+      var disp = (c && c.team && (c.team.displayName || c.team.name)) || '';
+      if (abbr === 'BAL' || /Ravens/i.test(disp)) {
+        isAway = (c.homeAway === 'away');
+      } else if (disp) {
+        oppName = disp;
+      }
+    });
+    if (!oppName && ev.name) {
+      oppName = String(ev.name).replace(/Baltimore Ravens\s*(at|vs\.?)\s*/i, '').replace(/\s*(at|vs\.?)\s*Baltimore Ravens/i, '').trim();
+    }
+    var tvList = [];
+    (comp.broadcasts || []).forEach(function (b) {
+      var sn = (b && b.media && b.media.shortName) || '';
+      if (sn && tvList.indexOf(sn) === -1) tvList.push(sn);
+      (b && b.names || []).forEach(function (n) {
+        if (n && tvList.indexOf(n) === -1) tvList.push(n);
+      });
+    });
+    out.push({
+      d: dtInfo.dateISO,
+      opp: oppName || 'Opponent',
+      at: isAway,
+      t: dtInfo.timeStr,
+      tv: tvList.join(' / '),
+      post: !!isPostseason
+    });
+  });
+  return out;
+}
+
+function getRavensSchedule(forceRefreshOpt) {
+  var props = getProps_();
+  var cached = readJson_(props, STORE_KEYS.RAVENS_CACHE, null);
+  var nowMs = Date.now();
+  var ttlMs = 12 * 60 * 60 * 1000;
+  var opponents2027 = 'Home: Bengals, Browns, Steelers, Chiefs, Chargers, Cardinals, 49ers (+1 AFC South) · Away: Bengals, Browns, Steelers, Broncos, Raiders, Rams, Seahawks (+1 AFC East)';
+
+  if (!forceRefreshOpt && cached && Array.isArray(cached.games) && cached.games.length > 0 && (nowMs - (cached.ts || 0) < ttlMs)) {
+    return { games: cached.games, opponents2027: opponents2027 };
+  }
+
+  if (typeof UrlFetchApp === 'undefined') {
+    return { games: (cached && cached.games) || [], opponents2027: opponents2027 };
+  }
+
+  var curYear = new Date().getFullYear();
+  var years = [2026, 2027];
+  if (years.indexOf(curYear) === -1) years.push(curYear);
+  if (years.indexOf(curYear + 1) === -1) years.push(curYear + 1);
+
+  var byDate = {};
+  years.forEach(function (yr) {
+    [2, 3].forEach(function (stype) {
+      try {
+        var url = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/bal/schedule?season=' + yr + '&seasontype=' + stype;
+        var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json' } });
+        if (resp.getResponseCode() === 200) {
+          var json = JSON.parse(resp.getContentText() || '{}');
+          var parsed = parseEspnRavensEvents_(json.events || [], stype === 3);
+          parsed.forEach(function (g) { byDate[g.d] = g; });
+        }
+      } catch (e) {}
+    });
+  });
+
+  var merged = Object.keys(byDate).sort().map(function (k) { return byDate[k]; });
+  if (merged.length > 0) {
+    var payload = { ts: nowMs, games: merged };
+    while (payload.games.length > 1 && JSON.stringify(payload).length > 7500) {
+      payload.games.shift();
+    }
+    try { writeJson_(props, STORE_KEYS.RAVENS_CACHE, payload); } catch (e2) {}
+    return { games: payload.games, opponents2027: opponents2027 };
+  }
+  return { games: (cached && cached.games) || [], opponents2027: opponents2027 };
+}
+
+function getGreetingPhotoData(rawUrl) {
+  if (!rawUrl || typeof DriveApp === 'undefined' || typeof Utilities === 'undefined') return '';
+  var clean = String(rawUrl).trim();
+  var m = clean.match(/\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (!m) return '';
+  var props = getProps_();
+  var list = typeof readGreetingsOrInit_ === 'function' ? readGreetingsOrInit_(props) : [];
+  var allowed = list.some(function (g) { return g && String(g.photoUrl || '').trim() === clean; });
+  if (!allowed) return '';
+
+  try {
+    var b64 = '';
+    var mime = 'image/jpeg';
+    if (typeof UrlFetchApp !== 'undefined') {
+      try {
+        var fetchOpts = { muteHttpExceptions: true };
+        if (typeof ScriptApp !== 'undefined') {
+          fetchOpts.headers = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+        }
+        var thumbResp = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + encodeURIComponent(m[1]) + '&sz=w800', fetchOpts);
+        if (thumbResp.getResponseCode() === 200) {
+          var tb = thumbResp.getBlob();
+          var ct = tb.getContentType() || '';
+          if (ct.indexOf('image/') === 0) {
+            mime = ct;
+            b64 = Utilities.base64Encode(tb.getBytes());
+          }
+        }
+      } catch (err) {}
+    }
+    if (!b64) {
+      var file = DriveApp.getFileById(m[1]);
+      var blob = file.getBlob();
+      mime = blob.getContentType() || 'image/jpeg';
+      b64 = Utilities.base64Encode(blob.getBytes());
+    }
+    if (b64 && b64.length < 1800000) {
+      return 'data:' + mime + ';base64,' + b64;
+    }
+  } catch (e) {}
+  return '';
+}
+
 function getAvatarMap() {
   var props = getProps_();
   var cfg = getConfig_(props);
@@ -695,6 +858,9 @@ if (typeof module !== 'undefined' && module.exports) {
     runScheduledChecks: runScheduledChecks,
     notifyCall: notifyCall,
     getDriveTrees: getDriveTrees,
-    getTreeHtml: getTreeHtml
+    getTreeHtml: getTreeHtml,
+    parseEspnRavensEvents_: parseEspnRavensEvents_,
+    getRavensSchedule: getRavensSchedule,
+    getGreetingPhotoData: getGreetingPhotoData
   };
 }

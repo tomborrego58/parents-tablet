@@ -15,11 +15,13 @@ var STORE_KEYS = {
   NOTES: 'pt_notes_v1',
   WATCHED_VIDEOS: 'pt_watched_videos_v1',
   VIDEO_VIEWED_AT: 'pt_video_viewed_v1',
-  VIDEO_SEEN_BEFORE_MS: 'pt_video_seen_before_ms'
+  VIDEO_SEEN_BEFORE_MS: 'pt_video_seen_before_ms',
+  GREETINGS: 'pt_greetings_v1',
+  RAVENS_CACHE: 'pt_ravens_sched_v1'
 };
 
 var RETENTION_DAYS = 90;
-var APP_BUILD_VERSION = 65;
+var APP_BUILD_VERSION = 66;
 
 function getDefaultConfig_() {
   return {
@@ -46,7 +48,8 @@ function getDefaultConfig_() {
     dailySummaryTime: '21:00',
     theme: 'light',
     medFormat: 'qty_first',
-    photoCycleSec: 6
+    photoCycleSec: 6,
+    ravensGreetings: 'yes'
   };
 }
 
@@ -375,7 +378,8 @@ function getAppState(nowOpt, dateKeyOpt) {
     config: getConfig_(props),
     history: history,
     todos: readJson_(props, STORE_KEYS.TODOS, []),
-    notes: readJson_(props, STORE_KEYS.NOTES, [])
+    notes: readJson_(props, STORE_KEYS.NOTES, []),
+    greetings: readGreetingsOrInit_(props)
   };
 }
 
@@ -662,12 +666,110 @@ function markAllVideosSeen(maxCreatedMsOpt, nowOpt) {
   });
 }
 
+function getDefaultGreetings_() {
+  return [
+    { id: 'g-nyd', rule: 'yearly', date: '01/01', theme: 'newyear', title: 'Happy New Year, Mom & Dad!', message: 'Wishing you health, happiness, and wonderful family memories all year long!', photoUrl: '' },
+    { id: 'g-momday', rule: 'mothers_day', date: '', theme: 'love', title: "Happy Mother's Day, Mom!", message: "Wishing you the happiest Mother's Day! Thank you for everything — we love you!", photoUrl: '' },
+    { id: 'g-dadday', rule: 'fathers_day', date: '', theme: 'love', title: "Happy Father's Day, Dad!", message: "Wishing you a wonderful Father's Day! Thank you for everything — we love you!", photoUrl: '' },
+    { id: 'g-july4', rule: 'yearly', date: '07/04', theme: 'patriotic', title: 'Happy 4th of July!', message: 'Hope you both have a wonderful 4th of July!', photoUrl: '' },
+    { id: 'g-thx', rule: 'thanksgiving', date: '', theme: 'autumn', title: 'Happy Thanksgiving, Mom & Dad!', message: 'So grateful for both of you today and every day! Love you!', photoUrl: '' },
+    { id: 'g-xmas', rule: 'yearly', date: '12/25', theme: 'holiday', title: 'Merry Christmas, Mom & Dad!', message: 'Wishing you the warmest, happiest Christmas! Love you both so much!', photoUrl: '' }
+  ];
+}
+
+function computeGreetingDateISO(g, year) {
+  if (!g || !year) return '';
+  var y = parseInt(year, 10);
+  if (!y) return '';
+  var pad2 = function (n) { return String(n).padStart(2, '0'); };
+  var rule = String(g.rule || 'yearly');
+
+  if (rule === 'mothers_day') {
+    var may1 = new Date(y, 4, 1);
+    var dayM = 1 + ((7 - may1.getDay()) % 7) + 7;
+    return y + '-05-' + pad2(dayM);
+  }
+  if (rule === 'fathers_day') {
+    var jun1 = new Date(y, 5, 1);
+    var dayF = 1 + ((7 - jun1.getDay()) % 7) + 14;
+    return y + '-06-' + pad2(dayF);
+  }
+  if (rule === 'thanksgiving') {
+    var nov1 = new Date(y, 10, 1);
+    var dayT = 1 + ((4 - nov1.getDay() + 7) % 7) + 21;
+    return y + '-11-' + pad2(dayT);
+  }
+  if (rule === 'easter') {
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100;
+    var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    var g1 = Math.floor((b - f + 1) / 3);
+    var h = (19 * a + b - d - g1 + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4;
+    var l = (32 + 2 * e + 2 * i - h - k) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var month = Math.floor((h + l - 7 * m + 114) / 31);
+    var dayE = ((h + l - 7 * m + 114) % 31) + 1;
+    return y + '-' + pad2(month) + '-' + pad2(dayE);
+  }
+  var raw = String(g.date || '').trim();
+  if (!raw) return '';
+  if (rule === 'once') {
+    var isoM = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (isoM) return isoM[1] + '-' + pad2(isoM[2]) + '-' + pad2(isoM[3]);
+    var usM = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (usM) return usM[3] + '-' + pad2(usM[1]) + '-' + pad2(usM[2]);
+    return '';
+  }
+  var md = raw.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+  if (md) return y + '-' + pad2(md[1]) + '-' + pad2(md[2]);
+  return '';
+}
+
+function readGreetingsOrInit_(props) {
+  var raw = props.getProperty(STORE_KEYS.GREETINGS);
+  if (raw === null || raw === undefined || raw === '') {
+    return getDefaultGreetings_();
+  }
+  try {
+    var parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : getDefaultGreetings_();
+  } catch (e) {
+    return getDefaultGreetings_();
+  }
+}
+
+function saveGreetings(list) {
+  return withLock_(function () {
+    var props = getProps_();
+    var arr = Array.isArray(list) ? list : [];
+    var cleaned = arr.map(function (g, idx) {
+      return {
+        id: String((g && g.id) || ('g-' + Date.now() + '-' + idx)),
+        rule: String((g && g.rule) || 'yearly'),
+        date: String((g && g.date) || '').trim(),
+        theme: String((g && g.theme) || 'holiday'),
+        title: String((g && g.title) || '').trim(),
+        message: String((g && g.message) || '').trim(),
+        photoUrl: String((g && g.photoUrl) || '').trim()
+      };
+    }).filter(function (g) {
+      return g.title || g.message;
+    });
+    var capped = capArrayUnder8KB_(cleaned);
+    writeJson_(props, STORE_KEYS.GREETINGS, capped);
+    return capped;
+  });
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     STORE_KEYS: STORE_KEYS,
     RETENTION_DAYS: RETENTION_DAYS,
     APP_BUILD_VERSION: APP_BUILD_VERSION,
     getDefaultConfig_: getDefaultConfig_,
+    getDefaultGreetings_: getDefaultGreetings_,
+    computeGreetingDateISO: computeGreetingDateISO,
+    saveGreetings: saveGreetings,
     isMedScheduledForDate: isMedScheduledForDate,
     getAppState: getAppState,
     toggleMedDose: toggleMedDose,

@@ -335,3 +335,74 @@ test('Family Tree Drive APIs list .html files, enforce folder parent security, a
 
   delete global.DriveApp;
 });
+
+test('Special Day Greetings compute exact floating holiday dates across years and parse Ravens ET game days', () => {
+  installMockServices();
+  Object.assign(global, alerts);
+  const code = require('../src/Code.js');
+
+  // Mother's Day (2nd Sun in May): 2026-05-10, 2027-05-09, 2028-05-14
+  assert.equal(data.computeGreetingDateISO({ rule: 'mothers_day' }, 2026), '2026-05-10');
+  assert.equal(data.computeGreetingDateISO({ rule: 'mothers_day' }, 2027), '2027-05-09');
+  assert.equal(data.computeGreetingDateISO({ rule: 'mothers_day' }, 2028), '2028-05-14');
+
+  // Father's Day (3rd Sun in June): 2026-06-21, 2027-06-20, 2028-06-18
+  assert.equal(data.computeGreetingDateISO({ rule: 'fathers_day' }, 2026), '2026-06-21');
+  assert.equal(data.computeGreetingDateISO({ rule: 'fathers_day' }, 2027), '2027-06-20');
+  assert.equal(data.computeGreetingDateISO({ rule: 'fathers_day' }, 2028), '2028-06-18');
+
+  // Thanksgiving (4th Thu in Nov): 2026-11-26, 2027-11-25, 2028-11-23
+  assert.equal(data.computeGreetingDateISO({ rule: 'thanksgiving' }, 2026), '2026-11-26');
+  assert.equal(data.computeGreetingDateISO({ rule: 'thanksgiving' }, 2027), '2027-11-25');
+  assert.equal(data.computeGreetingDateISO({ rule: 'thanksgiving' }, 2028), '2028-11-23');
+
+  // Fixed yearly & one-time dates
+  assert.equal(data.computeGreetingDateISO({ rule: 'yearly', date: '12/25' }, 2027), '2027-12-25');
+  assert.equal(data.computeGreetingDateISO({ rule: 'once', date: '2027-03-14' }, 2027), '2027-03-14');
+
+  // Persist greetings via Code.js dispatchApi_
+  const saved = code.dispatchApi_('apiSaveGreetings', [[
+    { id: 'g1', rule: 'yearly', date: '12/25', theme: 'holiday', title: 'Merry Christmas!', message: 'Love you!', photoUrl: '' }
+  ]]);
+  assert.equal(saved.length, 1);
+  assert.equal(data.getAppState().greetings[0].title, 'Merry Christmas!');
+
+  // Ravens ESPN UTC -> Eastern Time date & kickoff conversion (including night games & TBD)
+  const games = alerts.parseEspnRavensEvents_([
+    {
+      date: '2026-12-20T18:00Z',
+      competitions: [{
+        competitors: [
+          { homeAway: 'away', team: { abbreviation: 'BAL', displayName: 'Baltimore Ravens' } },
+          { homeAway: 'home', team: { abbreviation: 'PIT', displayName: 'Pittsburgh Steelers' } }
+        ],
+        broadcasts: [{ media: { shortName: 'CBS' } }]
+      }]
+    },
+    {
+      date: '2027-01-01T01:15Z', // Thu Dec 31, 2026 at 8:15 PM ET!
+      competitions: [{
+        competitors: [
+          { homeAway: 'away', team: { abbreviation: 'BAL', displayName: 'Baltimore Ravens' } },
+          { homeAway: 'home', team: { abbreviation: 'CIN', displayName: 'Cincinnati Bengals' } }
+        ],
+        broadcasts: [{ media: { shortName: 'Prime Video' } }]
+      }]
+    },
+    {
+      date: '2027-01-10T05:00Z', // Midnight ET = Time TBD placeholder
+      competitions: [{
+        competitors: [
+          { homeAway: 'home', team: { abbreviation: 'BAL', displayName: 'Baltimore Ravens' } },
+          { homeAway: 'away', team: { abbreviation: 'PIT', displayName: 'Pittsburgh Steelers' } }
+        ],
+        broadcasts: []
+      }]
+    }
+  ], false);
+
+  assert.equal(games.length, 3);
+  assert.deepEqual(games[0], { d: '2026-12-20', opp: 'Pittsburgh Steelers', at: true, t: '1:00 PM', tv: 'CBS', post: false });
+  assert.deepEqual(games[1], { d: '2026-12-31', opp: 'Cincinnati Bengals', at: true, t: '8:15 PM', tv: 'Prime Video', post: false });
+  assert.deepEqual(games[2], { d: '2027-01-10', opp: 'Pittsburgh Steelers', at: false, t: 'Time TBD', tv: '', post: false });
+});
