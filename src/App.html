@@ -1,7 +1,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 62;
+  var CLIENT_BUILD_VERSION = 63;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -22,6 +22,11 @@
     photos: [],
     videos: [],
     videoSort: 'uploaded',
+    trees: [],
+    activeTreeId: '',
+    activeTreeBranch: 0,
+    treeLoading: false,
+    treeError: '',
     avatarMap: {},
     activeVideo: null,
     todoWho: 'Both',
@@ -526,7 +531,7 @@
     peggyView.dueSlots.forEach(function (d) { dueIds.push('p:' + d.slot.id); });
     var dueKey = dueIds.join(',');
 
-    if (state.view === 'edit' || state.view === 'todo' || state.view === 'call' || state.view === 'videos' || state.view === 'settings') {
+    if (state.view === 'edit' || state.view === 'todo' || state.view === 'call' || state.view === 'videos' || state.view === 'tree' || state.view === 'settings') {
       return dueKey;
     }
 
@@ -902,6 +907,7 @@
         '</div>' +
         '<div class="settings-col">' +
           '<div class="lbl">Video Messages Drive Folder URL / ID</div><input class="field" id="s-videoFolderId" value="' + esc(c.videoFolderId) + '">' +
+          '<div class="lbl">Family Tree Drive Folder URL / ID (.html files)</div><input class="field" id="s-treeFolderId" value="' + esc(c.treeFolderId || '') + '">' +
           '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
           '<div style="display:flex;gap:10px;margin-top:4px">' +
             '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
@@ -1023,6 +1029,7 @@
       { k: 'call', l: '📞 Call' },
       { k: 'videos', l: ytIcon + ' Videos' },
       { k: 'photos', l: '🖼️ Pictures' },
+      { k: 'tree', l: '🌳 Family Tree' },
       { k: 'settings', l: '⚙️ Settings' }
     ];
     return '<div class="main-tabs">' + tabs.map(function (t) {
@@ -1461,6 +1468,671 @@
     );
   }
 
+  var treeContentCache = {};
+  var treeInFlightId = '';
+  var treeRuntime = {
+    key: '',
+    tf: { x: 0, y: 0, k: 1 },
+    initialized: false,
+    collapsed: {},
+    openId: null,
+    largeText: false,
+    nodes: [],
+    rawZoom: 1
+  };
+
+  function extractTreeDataset(html) {
+    if (!html) return null;
+    var s = String(html);
+    var re = /(?:var|let|const)\s+T\s*=\s*\[/g;
+    var m = re.exec(s);
+    if (!m) return null;
+    var start = m.index + m[0].length - 1;
+    var depth = 0, inStr = false, escCh = false;
+    for (var i = start; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (inStr) {
+        if (escCh) escCh = false;
+        else if (ch === '\\') escCh = true;
+        else if (ch === '"') inStr = false;
+      } else {
+        if (ch === '"') inStr = true;
+        else if (ch === '[') depth++;
+        else if (ch === ']') {
+          depth--;
+          if (depth === 0) {
+            try {
+              var parsed = JSON.parse(s.slice(start, i + 1));
+              if (Array.isArray(parsed) && parsed.length > 0 && parsed[0] && parsed[0].n) {
+                return parsed;
+              }
+            } catch (e) {}
+            return null;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function enhanceRawTreeHtml(rawHtml) {
+    var inject =
+      '<style>' +
+      '#pop .x,[aria-label="Close"]{position:static!important;float:right;background:#c62828!important;color:#fff!important;border-radius:11px!important;padding:8px 14px!important;font-size:18px!important;font-weight:900!important;min-height:44px!important;cursor:pointer!important}' +
+      '#pop{font-size:18px!important;line-height:1.5!important}' +
+      '</style>' +
+      '<script>(function(){' +
+      'function fixX(){document.querySelectorAll("#pop .x,[aria-label=Close]").forEach(function(b){if(b.textContent.trim()==="×"||b.textContent.trim()==="✕"||b.textContent.trim()==="x"){b.textContent="✕ Close";}});}' +
+      'setTimeout(fixX,80);document.addEventListener("click",function(){setTimeout(fixX,30);parent.postMessage({type:"pt-tree-activity"},"*");});' +
+      'document.addEventListener("pointerdown",function(){parent.postMessage({type:"pt-tree-activity"},"*");});' +
+      'window.addEventListener("message",function(e){var d=e&&e.data;if(!d||d.type!=="pt-tree-cmd")return;' +
+      'if(d.cmd==="zoomIn"){var zi=document.getElementById("zi");if(zi)zi.click();}' +
+      'else if(d.cmd==="zoomOut"){var zo=document.getElementById("zo");if(zo)zo.click();}' +
+      'else if(d.cmd==="fit"||d.cmd==="home"){var f=document.getElementById("fit");if(f)f.click();}' +
+      '});' +
+      '})();<\/script>';
+    if (/<\/body>/i.test(rawHtml)) {
+      return rawHtml.replace(/<\/body>/i, inject + '</body>');
+    }
+    return rawHtml + inject;
+  }
+
+  function buildTreeNodes(personObj, depth, parentNode, outList) {
+    var node = { p: personObj, depth: depth, parent: parentNode, id: outList.length, kids: [] };
+    outList.push(node);
+    if (Array.isArray(personObj.k)) {
+      for (var i = 0; i < personObj.k.length; i++) {
+        node.kids.push(buildTreeNodes(personObj.k[i], depth + 1, node, outList));
+      }
+    }
+    if (Array.isArray(personObj.sib)) {
+      node.sibs = personObj.sib.map(function (sp) {
+        var so = { p: sp, depth: depth, parent: null, id: outList.length, kids: node.kids, sibOf: node };
+        outList.push(so);
+        return so;
+      });
+    }
+    return node;
+  }
+
+  function layoutTreeNodes(nodes, collapsedMap) {
+    var W = 236, H = 54, GX = 54, GY = 14, slot = 0;
+    if (!nodes.length) return;
+    nodes.forEach(function (o) { o.vis = undefined; });
+    function visKids(o) { return collapsedMap[o.id] ? [] : o.kids; }
+    function go(o) {
+      var ks = visKids(o);
+      o.vis = true;
+      if (!ks.length) { o.s = slot++; return; }
+      for (var i = 0; i < ks.length; i++) go(ks[i]);
+      o.s = (ks[0].s + ks[ks.length - 1].s) / 2;
+    }
+    go(nodes[0]);
+    nodes.forEach(function (o) {
+      if (o.vis === undefined) return;
+      o.x = o.depth * (W + GX);
+      o.y = o.s * (H + GY);
+      o.w = W;
+      o.h = H;
+    });
+    nodes.forEach(function (o) {
+      if (o.sibOf && o.sibOf.vis) {
+        var b = o.sibOf, j = b.sibs.indexOf(o) + 1;
+        o.vis = true;
+        o.w = W;
+        o.h = H;
+        o.x = b.x;
+        o.y = b.y + j * (H + GY);
+      }
+    });
+  }
+
+  function syncTreeRuntimeForEntry(fileId, entry) {
+    var bIdx = state.activeTreeBranch || 0;
+    if (!entry || !entry.dataset) return;
+    if (bIdx >= entry.dataset.length) { bIdx = 0; state.activeTreeBranch = 0; }
+    var nextKey = fileId + ':' + (entry.modifiedMs || 0) + ':' + bIdx;
+    if (treeRuntime.key !== nextKey) {
+      var nextNodes = [];
+      buildTreeNodes(entry.dataset[bIdx].n, 0, null, nextNodes);
+      treeRuntime.key = nextKey;
+      treeRuntime.nodes = nextNodes;
+      treeRuntime.collapsed = {};
+      treeRuntime.openId = null;
+      treeRuntime.initialized = false;
+      treeRuntime.tf = { x: 0, y: 0, k: 1 };
+    }
+    layoutTreeNodes(treeRuntime.nodes, treeRuntime.collapsed);
+  }
+
+  function ensureTreeHtmlLoaded(fileId) {
+    if (!fileId) return;
+    var meta = (state.trees || []).find(function (t) { return t.id === fileId; });
+    var cached = treeContentCache[fileId];
+    if (cached && (!meta || !meta.modifiedMs || cached.modifiedMs === meta.modifiedMs)) {
+      return;
+    }
+    if (treeInFlightId === fileId) return;
+    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+
+    treeInFlightId = fileId;
+    state.treeLoading = true;
+    state.treeError = '';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        treeInFlightId = '';
+        state.treeLoading = false;
+        if (!res || !res.html) {
+          state.treeError = 'Could not load family tree file.';
+          if (state.view === 'tree') render();
+          return;
+        }
+        var parsed = extractTreeDataset(res.html);
+        treeContentCache[fileId] = {
+          modifiedMs: meta && meta.modifiedMs ? meta.modifiedMs : Date.now(),
+          dataset: parsed,
+          rawHtml: parsed ? '' : enhanceRawTreeHtml(res.html)
+        };
+        treeRuntime.rawZoom = 1;
+        if (state.view === 'tree') render();
+      })
+      .withFailureHandler(function () {
+        treeInFlightId = '';
+        state.treeLoading = false;
+        state.treeError = 'Could not load family tree — check Wi-Fi.';
+        if (state.view === 'tree') render();
+      })
+      .apiGetTreeHtml(fileId);
+  }
+
+  function loadTrees() {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function (list) {
+        var next = Array.isArray(list) ? list : [];
+        var prevJson = JSON.stringify(state.trees || []);
+        state.trees = next;
+        if (next.length > 0) {
+          var stillExists = next.some(function (t) { return t.id === state.activeTreeId; });
+          if (!state.activeTreeId || !stillExists) {
+            state.activeTreeId = next[0].id;
+            state.activeTreeBranch = 0;
+          }
+          var activeMeta = next.find(function (t) { return t.id === state.activeTreeId; });
+          var cached = treeContentCache[state.activeTreeId];
+          if (!cached || (activeMeta && activeMeta.modifiedMs && cached.modifiedMs !== activeMeta.modifiedMs)) {
+            if (state.view === 'tree' || !cached) {
+              ensureTreeHtmlLoaded(state.activeTreeId);
+            }
+          }
+        } else {
+          state.activeTreeId = '';
+        }
+        if (state.view === 'tree' && JSON.stringify(next) !== prevJson) {
+          render();
+        }
+      }).apiGetTrees();
+    }
+  }
+
+  function cutStr(str, maxLen) {
+    var s = String(str || '');
+    return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s;
+  }
+
+  function renderTreePopoutHtml() {
+    if (treeRuntime.openId === null) return '';
+    var o = treeRuntime.nodes[treeRuntime.openId];
+    if (!o || !o.p) return '';
+    var p = o.p;
+    var badgeLabel = {
+      ok: '✓ Confirmed by records',
+      mem: 'Family memory (red outline)',
+      unv: 'Unverified (dashed red)'
+    }[p.c] || 'Unverified';
+
+    var bodyHtml = '';
+    if (p.s) {
+      bodyHtml += '<div class="tree-pop-lbl">Dates / Status</div><p class="tree-pop-p" style="font-weight:700">' + esc(p.s) + '</p>';
+    }
+    if (p.d) {
+      bodyHtml += '<div class="tree-pop-lbl">Summary</div><p class="tree-pop-p">' + esc(p.d) + '</p>';
+    }
+    if (p.note) {
+      bodyHtml += '<div class="tree-pop-lbl">Notes &amp; Sources</div><div class="tree-pop-notes"><p class="tree-pop-p">' + esc(p.note) + '</p></div>';
+    }
+    if (o.parent && o.parent.p) {
+      bodyHtml += '<div class="tree-pop-lbl">Child Entry</div><p class="tree-pop-p">' + esc(o.parent.p.n) + '</p>';
+    }
+    if (o.kids && o.kids.length) {
+      var pNames = o.kids.map(function (k) { return esc(String(k.p.n || '').split('⚭')[0].trim()); }).join(', ');
+      bodyHtml += '<div class="tree-pop-lbl">Parents Shown (' + o.kids.length + ')</div><p class="tree-pop-p">' + pNames + '</p>';
+    }
+
+    var toggleBtnHtml = (o.kids && o.kids.length)
+      ? '<button type="button" class="tree-pop-act" id="btn-tree-toggle-branch">' +
+          (treeRuntime.collapsed[o.id] ? ('Show Ancestors (+' + o.kids.length + ')') : 'Hide Ancestors') +
+        '</button>'
+      : '';
+
+    return (
+      '<div class="tree-pop" id="pt-tree-pop">' +
+        '<div class="tree-pop-head">' +
+          '<div style="min-width:0">' +
+            '<h3 class="tree-pop-title">' + esc(p.n || 'Person') + '</h3>' +
+            '<span class="tree-pop-badge ' + esc(p.c || 'unv') + '">' + esc(badgeLabel) + '</span>' +
+          '</div>' +
+          '<button type="button" class="tree-pop-close" id="btn-tree-pop-close">✕ Close</button>' +
+        '</div>' +
+        '<div class="tree-pop-body' + (treeRuntime.largeText ? ' lg' : '') + '" id="pt-tree-pop-body">' + bodyHtml + '</div>' +
+        '<div class="tree-pop-foot">' +
+          '<button type="button" class="tree-pop-act" id="btn-tree-center-node">🎯 Center Here</button>' +
+          toggleBtnHtml +
+          '<button type="button" class="tree-pop-act" id="btn-tree-text-size" style="margin-left:auto">' + (treeRuntime.largeText ? '🔠 Normal Text' : '🔠 Larger Text') + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderTreeTab() {
+    var hasFolder = !!(state.config && String(state.config.treeFolderId || '').trim());
+    if (!hasFolder) {
+      return (
+        '<div class="videos-page" style="align-items:center;justify-content:center">' +
+          '<div class="ph-label">Family Tree<br><span style="font-size:22px;font-weight:600;opacity:.85">Add Family Tree Drive folder in ⚙️ Settings</span></div>' +
+        '</div>'
+      );
+    }
+    var list = state.trees || [];
+    if (!list.length) {
+      return (
+        '<div class="videos-page" style="align-items:center;justify-content:center;gap:18px">' +
+          '<div class="ph-label">Family Tree<br><span style="font-size:22px;font-weight:600;opacity:.85">' +
+            (state.treeLoading ? 'Loading Family Tree…' : 'Drop .html family tree file(s) into your Drive folder') +
+          '</span></div>' +
+          '<button type="button" class="btn edit" style="max-width:260px;height:60px" id="btn-tree-refresh">🔄 Check Again</button>' +
+        '</div>'
+      );
+    }
+
+    var activeId = state.activeTreeId || list[0].id;
+    var entry = treeContentCache[activeId];
+    if (!entry && !state.treeLoading && !state.treeError) {
+      ensureTreeHtmlLoaded(activeId);
+    }
+
+    var pillsHtml = '';
+    if (list.length > 1) {
+      pillsHtml = list.map(function (t) {
+        return '<button type="button" class="tree-file-pill' + (t.id === activeId ? ' on' : '') + '" data-tree-file="' + esc(t.id) + '">🌳 ' + esc(t.name) + '</button>';
+      }).join('');
+    }
+    if (entry && entry.dataset && entry.dataset.length > 1) {
+      pillsHtml += entry.dataset.map(function (b, idx) {
+        return '<button type="button" class="tree-file-pill' + (idx === (state.activeTreeBranch || 0) ? ' on' : '') + '" data-tree-branch="' + idx + '">' + esc(b.h || ('Branch ' + (idx + 1))) + '</button>';
+      }).join('');
+    }
+
+    var toolbarHtml =
+      '<div class="tree-toolbar">' +
+        pillsHtml +
+        (pillsHtml ? '<div style="width:2px;height:32px;background:#cfc5b6;margin:0 2px"></div>' : '') +
+        '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-out">🔍 − Zoom Out</button>' +
+        '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-in">🔍 + Zoom In</button>' +
+        '<button type="button" class="tree-btn" id="btn-tree-home">🏠 Back to Home</button>' +
+        '<button type="button" class="tree-btn" id="btn-tree-fit">⛶ Whole Tree</button>' +
+      '</div>';
+
+    if (!entry) {
+      return (
+        '<div class="tree-page">' +
+          toolbarHtml +
+          '<div class="tree-stage" style="display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">' +
+            (state.treeError
+              ? '<div style="text-align:center"><div style="margin-bottom:14px;color:#c62828">' + esc(state.treeError) + '</div><button type="button" class="tree-btn" id="btn-tree-retry">🔄 Retry</button></div>'
+              : 'Loading Family Tree…') +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    if (entry.dataset) {
+      syncTreeRuntimeForEntry(activeId, entry);
+      return (
+        '<div class="tree-page">' +
+          toolbarHtml +
+          '<div class="tree-stage" id="pt-tree-stage">' +
+            '<svg id="pt-tree-svg"><g id="pt-tree-vp"><g id="pt-tree-edges"></g><g id="pt-tree-nodes"></g></g></svg>' +
+            '<div class="tree-legend">' +
+              '<span><i class="tree-leg-box" style="border-color:#2e7d32"></i>Confirmed by records</span>' +
+              '<span><i class="tree-leg-box" style="border-color:#c62828"></i>Family memory</span>' +
+              '<span><i class="tree-leg-box" style="border-color:#c62828;border-style:dashed"></i>Unverified</span>' +
+              '<span>👆 Drag to move · Pinch or 🔍+/− to zoom · Tap any person</span>' +
+            '</div>' +
+            renderTreePopoutHtml() +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    return (
+      '<div class="tree-page">' +
+        toolbarHtml +
+        '<div class="tree-stage" id="pt-tree-stage">' +
+          '<div class="tree-raw-wrap"><iframe class="tree-raw-frame" id="pt-tree-raw-frame" sandbox="allow-scripts"></iframe></div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function bindTreeEvents() {
+    var refreshBtn = document.getElementById('btn-tree-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', function () {
+      loadTrees();
+    });
+    var retryBtn = document.getElementById('btn-tree-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function () {
+      if (state.activeTreeId) ensureTreeHtmlLoaded(state.activeTreeId);
+      else loadTrees();
+      render();
+    });
+
+    document.querySelectorAll('[data-tree-file]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var nextId = btn.getAttribute('data-tree-file');
+        if (!nextId || nextId === state.activeTreeId) return;
+        state.activeTreeId = nextId;
+        state.activeTreeBranch = 0;
+        state.treeError = '';
+        ensureTreeHtmlLoaded(nextId);
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-tree-branch]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-tree-branch'), 10) || 0;
+        state.activeTreeBranch = idx;
+        render();
+      });
+    });
+
+    if (state.view !== 'tree') return;
+    var activeId = state.activeTreeId || (state.trees[0] && state.trees[0].id);
+    var entry = activeId ? treeContentCache[activeId] : null;
+    if (!entry) return;
+
+    var rawFrame = document.getElementById('pt-tree-raw-frame');
+    if (rawFrame && !entry.dataset) {
+      if (rawFrame.getAttribute('data-loaded-id') !== activeId) {
+        rawFrame.setAttribute('data-loaded-id', activeId);
+        rawFrame.srcdoc = entry.rawHtml || '';
+      }
+      var applyRawZoom = function () {
+        rawFrame.style.transform = 'scale(' + treeRuntime.rawZoom + ')';
+        rawFrame.style.width = (100 / treeRuntime.rawZoom) + '%';
+        rawFrame.style.height = (100 / treeRuntime.rawZoom) + '%';
+      };
+      var sendRawCmd = function (cmd) {
+        try { if (rawFrame.contentWindow) rawFrame.contentWindow.postMessage({ type: 'pt-tree-cmd', cmd: cmd }, '*'); } catch (e) {}
+      };
+      var zOutRaw = document.getElementById('btn-tree-zoom-out');
+      if (zOutRaw) zOutRaw.addEventListener('click', function () {
+        sendRawCmd('zoomOut');
+        treeRuntime.rawZoom = Math.max(0.5, Math.round((treeRuntime.rawZoom / 1.25) * 100) / 100);
+        applyRawZoom();
+      });
+      var zInRaw = document.getElementById('btn-tree-zoom-in');
+      if (zInRaw) zInRaw.addEventListener('click', function () {
+        sendRawCmd('zoomIn');
+        treeRuntime.rawZoom = Math.min(2.5, Math.round((treeRuntime.rawZoom * 1.25) * 100) / 100);
+        applyRawZoom();
+      });
+      var homeRaw = document.getElementById('btn-tree-home');
+      if (homeRaw) homeRaw.addEventListener('click', function () {
+        treeRuntime.rawZoom = 1;
+        applyRawZoom();
+        sendRawCmd('home');
+      });
+      var fitRaw = document.getElementById('btn-tree-fit');
+      if (fitRaw) fitRaw.addEventListener('click', function () {
+        treeRuntime.rawZoom = 1;
+        applyRawZoom();
+        sendRawCmd('fit');
+      });
+      return;
+    }
+
+    var sv = document.getElementById('pt-tree-svg');
+    var vp = document.getElementById('pt-tree-vp');
+    var gE = document.getElementById('pt-tree-edges');
+    var gN = document.getElementById('pt-tree-nodes');
+    var stage = document.getElementById('pt-tree-stage');
+    if (!sv || !vp || !gE || !gN || !stage) return;
+
+    var NS = 'http://www.w3.org/2000/svg';
+    function mkSvg(tag, attrs) {
+      var el = document.createElementNS(NS, tag);
+      for (var k in attrs) el.setAttribute(k, attrs[k]);
+      return el;
+    }
+    function applyTf() {
+      vp.setAttribute('transform', 'translate(' + treeRuntime.tf.x + ',' + treeRuntime.tf.y + ') scale(' + treeRuntime.tf.k + ')');
+    }
+
+    gE.innerHTML = '';
+    gN.innerHTML = '';
+    var nodes = treeRuntime.nodes;
+    nodes.forEach(function (o) {
+      if (o.vis === undefined) return;
+      var ks = (treeRuntime.collapsed[o.id] || (o.sibOf && treeRuntime.collapsed[o.sibOf.id])) ? [] : o.kids;
+      ks.forEach(function (c) {
+        var x1 = o.x + o.w, y1 = o.y + o.h / 2, x2 = c.x, y2 = c.y + c.h / 2, m = (x1 + x2) / 2;
+        var d = 'M' + x1 + ',' + y1 + 'C' + m + ',' + y1 + ' ' + m + ',' + y2 + ' ' + x2 + ',' + y2;
+        gE.appendChild(mkSvg('path', { d: d, 'class': 'pt-edge' }));
+      });
+      var cls = 'pt-nd ' + (o.p.c || 'unv') + (treeRuntime.openId === o.id ? ' hl' : '');
+      var g = mkSvg('g', { 'class': cls, 'data-i': o.id, transform: 'translate(' + o.x + ',' + o.y + ')' });
+      g.appendChild(mkSvg('rect', { width: o.w, height: o.h, rx: 11 }));
+      var parts = String(o.p.n || '').split('⚭');
+      var line1 = cutStr(parts[0].trim(), 30);
+      var line2 = parts[1] ? ('⚭ ' + cutStr(parts[1].trim(), 28)) : (o.p.s || o.p.d ? cutStr(o.p.s || o.p.d, 34) : '');
+      var t1 = mkSvg('text', { x: 10, y: line2 ? 22 : 32 });
+      t1.textContent = line1;
+      g.appendChild(t1);
+      if (line2) {
+        var t2 = mkSvg('text', { x: 10, y: 41, 'class': 'sub' });
+        t2.textContent = line2;
+        g.appendChild(t2);
+      }
+      if (o.kids && o.kids.length && treeRuntime.collapsed[o.id]) {
+        var tg = mkSvg('text', { x: o.w - 9, y: o.h - 8, 'class': 'tog', 'text-anchor': 'end' });
+        tg.textContent = '+' + o.kids.length;
+        g.appendChild(tg);
+      }
+      gN.appendChild(g);
+    });
+
+    function stageRect() { return stage.getBoundingClientRect(); }
+
+    function focusHome() {
+      if (!nodes.length) return;
+      var r = stageRect();
+      var H = r.height || 560;
+      var root = nodes[0];
+      treeRuntime.tf.k = nodes.length > 20 ? 0.95 : 1.05;
+      treeRuntime.tf.x = 36 - root.x * treeRuntime.tf.k;
+      treeRuntime.tf.y = H / 2 - (root.y + root.h / 2) * treeRuntime.tf.k;
+      treeRuntime.initialized = true;
+      applyTf();
+    }
+
+    function fitWholeTree() {
+      if (!nodes.length) return;
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      nodes.forEach(function (o) {
+        if (o.vis === undefined) return;
+        x0 = Math.min(x0, o.x);
+        y0 = Math.min(y0, o.y);
+        x1 = Math.max(x1, o.x + o.w);
+        y1 = Math.max(y1, o.y + o.h);
+      });
+      var r = stageRect();
+      var W = r.width || 1200, H = (r.height || 560) - 44;
+      var k = Math.min(W / (x1 - x0 + 60), H / (y1 - y0 + 60), 1.25);
+      treeRuntime.tf.k = Math.max(k, 0.05);
+      treeRuntime.tf.x = (W - (x1 - x0) * treeRuntime.tf.k) / 2 - x0 * treeRuntime.tf.k;
+      treeRuntime.tf.y = (H - (y1 - y0) * treeRuntime.tf.k) / 2 - y0 * treeRuntime.tf.k;
+      treeRuntime.initialized = true;
+      applyTf();
+    }
+
+    function zoomAt(cx, cy, factor) {
+      var nextK = Math.min(3.5, Math.max(0.05, treeRuntime.tf.k * factor));
+      var f = nextK / treeRuntime.tf.k;
+      treeRuntime.tf.x = cx - (cx - treeRuntime.tf.x) * f;
+      treeRuntime.tf.y = cy - (cy - treeRuntime.tf.y) * f;
+      treeRuntime.tf.k = nextK;
+      applyTf();
+    }
+
+    if (!treeRuntime.initialized) {
+      focusHome();
+    } else {
+      applyTf();
+    }
+
+    var ptr = {}, start = null, moved = 0, downId = null;
+    sv.addEventListener('pointerdown', function (e) {
+      lastUserActivityMs = Date.now();
+      try { sv.setPointerCapture(e.pointerId); } catch (err) {}
+      var r = stageRect();
+      ptr[e.pointerId] = { x: e.clientX - r.left, y: e.clientY - r.top };
+      var ks = Object.keys(ptr);
+      moved = 0;
+      if (ks.length === 1) {
+        var targetNode = e.target.closest && e.target.closest('.pt-nd');
+        downId = targetNode ? parseInt(targetNode.getAttribute('data-i'), 10) : null;
+        start = { x: ptr[e.pointerId].x, y: ptr[e.pointerId].y, tx: treeRuntime.tf.x, ty: treeRuntime.tf.y };
+      } else if (ks.length >= 2) {
+        downId = null;
+        var a = ptr[ks[0]], b = ptr[ks[1]];
+        start = {
+          d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          k: treeRuntime.tf.k,
+          mx: (a.x + b.x) / 2,
+          my: (a.y + b.y) / 2,
+          tx: treeRuntime.tf.x,
+          ty: treeRuntime.tf.y
+        };
+      }
+    });
+
+    sv.addEventListener('pointermove', function (e) {
+      if (!ptr[e.pointerId]) return;
+      var r = stageRect();
+      ptr[e.pointerId] = { x: e.clientX - r.left, y: e.clientY - r.top };
+      var ks = Object.keys(ptr);
+      if (ks.length === 1 && start && start.d === undefined) {
+        var p = ptr[ks[0]];
+        var dx = p.x - start.x, dy = p.y - start.y;
+        moved = Math.max(moved, Math.hypot(dx, dy));
+        if (moved > 8) {
+          sv.classList.add('drag');
+          treeRuntime.tf.x = start.tx + dx;
+          treeRuntime.tf.y = start.ty + dy;
+          applyTf();
+        }
+      } else if (ks.length >= 2 && start && start.d) {
+        var a = ptr[ks[0]], b = ptr[ks[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        moved = 99;
+        var nextK = Math.min(3.5, Math.max(0.05, start.k * (d / start.d)));
+        var f = nextK / start.k;
+        treeRuntime.tf.k = nextK;
+        treeRuntime.tf.x = mx - (start.mx - start.tx) * f;
+        treeRuntime.tf.y = my - (start.my - start.ty) * f;
+        applyTf();
+      }
+    });
+
+    function onPtrEnd(e) {
+      if (!ptr[e.pointerId]) return;
+      var countBefore = Object.keys(ptr).length;
+      delete ptr[e.pointerId];
+      sv.classList.remove('drag');
+      if (countBefore === 1 && moved <= 8 && downId !== null && !isNaN(downId)) {
+        treeRuntime.openId = downId;
+        render();
+        return;
+      }
+      var ks = Object.keys(ptr);
+      if (ks.length === 1) {
+        var p = ptr[ks[0]];
+        start = { x: p.x, y: p.y, tx: treeRuntime.tf.x, ty: treeRuntime.tf.y };
+        moved = 99;
+      } else if (!ks.length) {
+        start = null;
+      }
+    }
+    sv.addEventListener('pointerup', onPtrEnd);
+    sv.addEventListener('pointercancel', onPtrEnd);
+
+    sv.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      lastUserActivityMs = Date.now();
+      var r = stageRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016));
+    }, { passive: false });
+
+    var btnZIn = document.getElementById('btn-tree-zoom-in');
+    if (btnZIn) btnZIn.addEventListener('click', function () {
+      var r = stageRect();
+      zoomAt((r.width || 1200) / 2, (r.height || 560) / 2, 1.32);
+    });
+    var btnZOut = document.getElementById('btn-tree-zoom-out');
+    if (btnZOut) btnZOut.addEventListener('click', function () {
+      var r = stageRect();
+      zoomAt((r.width || 1200) / 2, (r.height || 560) / 2, 1 / 1.32);
+    });
+    var btnHome = document.getElementById('btn-tree-home');
+    if (btnHome) btnHome.addEventListener('click', focusHome);
+    var btnFit = document.getElementById('btn-tree-fit');
+    if (btnFit) btnFit.addEventListener('click', fitWholeTree);
+
+    var btnClosePop = document.getElementById('btn-tree-pop-close');
+    if (btnClosePop) btnClosePop.addEventListener('click', function () {
+      treeRuntime.openId = null;
+      render();
+    });
+    var btnCenter = document.getElementById('btn-tree-center-node');
+    if (btnCenter) btnCenter.addEventListener('click', function () {
+      if (treeRuntime.openId === null) return;
+      var o = nodes[treeRuntime.openId];
+      if (!o || o.vis === undefined) return;
+      var r = stageRect();
+      treeRuntime.tf.k = Math.max(treeRuntime.tf.k, 0.95);
+      var availW = Math.max(320, (r.width || 1200) - 480);
+      treeRuntime.tf.x = availW / 2 - (o.x + o.w / 2) * treeRuntime.tf.k;
+      treeRuntime.tf.y = (r.height || 560) / 2 - (o.y + o.h / 2) * treeRuntime.tf.k;
+      applyTf();
+    });
+    var btnToggle = document.getElementById('btn-tree-toggle-branch');
+    if (btnToggle) btnToggle.addEventListener('click', function () {
+      if (treeRuntime.openId === null) return;
+      treeRuntime.collapsed[treeRuntime.openId] = !treeRuntime.collapsed[treeRuntime.openId];
+      layoutTreeNodes(treeRuntime.nodes, treeRuntime.collapsed);
+      render();
+    });
+    var btnTxt = document.getElementById('btn-tree-text-size');
+    if (btnTxt) btnTxt.addEventListener('click', function () {
+      treeRuntime.largeText = !treeRuntime.largeText;
+      var bodyEl = document.getElementById('pt-tree-pop-body');
+      if (bodyEl) bodyEl.classList.toggle('lg', treeRuntime.largeText);
+      btnTxt.textContent = treeRuntime.largeText ? '🔠 Normal Text' : '🔠 Larger Text';
+    });
+  }
+
   function render() {
     var scrollSaved = [];
     document.querySelectorAll('.col').forEach(function (c) { scrollSaved.push(c.scrollTop); });
@@ -1528,6 +2200,8 @@
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderCallPeopleView() + '</div>';
     } else if (state.view === 'videos') {
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderVideosTab() + renderVideoModal() + '</div>';
+    } else if (state.view === 'tree') {
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderTreeTab() + renderVideoModal() + '</div>';
     } else if (state.view === 'settings') {
       app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div></div>';
     } else {
@@ -1935,6 +2609,9 @@
           state.dismissedDueKey = dueKey;
         } else if (target === 'meds') {
           state.manualView = 'meds';
+        } else if (target === 'tree') {
+          if (!state.trees || !state.trees.length) loadTrees();
+          else if (state.activeTreeId) ensureTreeHtmlLoaded(state.activeTreeId);
         }
         state.view = target;
         render();
@@ -2433,6 +3110,8 @@
       render();
     });
 
+    bindTreeEvents();
+
     document.querySelectorAll('[data-toggle-todo]').forEach(function (el) {
       el.addEventListener('click', function () {
         var idx = parseInt(el.getAttribute('data-toggle-todo'), 10);
@@ -2645,6 +3324,7 @@
       driveFolderId: document.getElementById('s-driveFolderId').value.trim(),
       photoCycleSec: Math.max(2, Math.min(120, parseInt(document.getElementById('s-photoCycleSec').value, 10) || 6)),
       videoFolderId: document.getElementById('s-videoFolderId').value.trim(),
+      treeFolderId: document.getElementById('s-treeFolderId') ? document.getElementById('s-treeFolderId').value.trim() : (state.config.treeFolderId || ''),
       doctorName: document.getElementById('s-doctorName').value.trim(),
       doctorPhone: document.getElementById('s-doctorPhone').value.trim(),
       meetContacts: contacts,
@@ -2672,6 +3352,8 @@
         .withSuccessHandler(function (cfg) {
           state.config = cfg;
           loadPhotos();
+          loadVideos();
+          loadTrees();
           loadAvatars();
           showToast('Saved');
         })
@@ -2869,7 +3551,7 @@
     var nextDy = formatDateLine(now);
     if (dy && dy.textContent !== nextDy) dy.textContent = nextDy;
 
-    var isBusyView = (state.view === 'edit' || state.view === 'settings' || state.todoPopupOpen || state.view === 'todo' || state.view === 'call' || state.view === 'videos');
+    var isBusyView = (state.view === 'edit' || state.view === 'settings' || state.todoPopupOpen || state.view === 'todo' || state.view === 'call' || state.view === 'videos' || state.view === 'tree');
     if (isBusyView && !state.activeVideo && (now.getTime() - lastUserActivityMs >= 300000)) {
       if (state.view === 'settings' || (state.view === 'edit' && state.editTab === 'settings')) {
         saveSettingsFromDom(true);
@@ -2881,6 +3563,7 @@
       state.editMed = null;
       state.deleteTarget = null;
       state.manualView = null;
+      treeRuntime.openId = null;
       state.view = 'photos';
       render();
       loadState();
@@ -2918,10 +3601,11 @@
     lastTickDueKey = dueKey;
     lastTickWaitActive = waitActive;
 
-    if (dueChanged && dueKey && (state.view === 'todo' || state.view === 'call' || state.view === 'videos')) {
+    if (dueChanged && dueKey && (state.view === 'todo' || state.view === 'call' || state.view === 'videos' || state.view === 'tree')) {
       state.showCallOthers = false;
       state.manualView = null;
       state.dismissedDueKey = '';
+      treeRuntime.openId = null;
       state.view = 'meds';
       render();
       return;
@@ -2937,16 +3621,34 @@
     }
   }
 
+  window.addEventListener('message', function (e) {
+    if (e && e.data && e.data.type === 'pt-tree-activity') {
+      lastUserActivityMs = Date.now();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (state.view !== 'tree' || treeRuntime.openId === null) return;
+    var tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'Escape' || e.key === 'c' || e.key === 'C' || e.key === 'x' || e.key === 'X') {
+      treeRuntime.openId = null;
+      render();
+    }
+  });
+
   window.addEventListener('online', function () {
     loadState();
     loadPhotos();
     loadVideos();
+    loadTrees();
     loadAvatars();
   });
 
   loadState();
   loadPhotos();
   loadVideos();
+  loadTrees();
   loadAvatars();
   requestWakeLock();
   setInterval(tickClock, 15000);
@@ -2954,5 +3656,6 @@
   setInterval(loadState, 300000);
   setInterval(loadPhotos, 300000);
   setInterval(loadVideos, 300000);
+  setInterval(loadTrees, 300000);
 })();
 </script>

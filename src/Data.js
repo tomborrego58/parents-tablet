@@ -19,7 +19,7 @@ var STORE_KEYS = {
 };
 
 var RETENTION_DAYS = 90;
-var APP_BUILD_VERSION = 62;
+var APP_BUILD_VERSION = 63;
 
 function getDefaultConfig_() {
   return {
@@ -33,6 +33,7 @@ function getDefaultConfig_() {
     meetContacts: [],
     driveFolderId: '',
     videoFolderId: '',
+    treeFolderId: '',
     doctorName: 'Doctor',
     doctorPhone: '',
     quietStart: '21:00',
