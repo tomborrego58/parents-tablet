@@ -1050,9 +1050,9 @@
     var primaryTheme = GREETING_THEMES[items[0].theme] || GREETING_THEMES.holiday;
     var combined = items.map(function (x) { return esc(x.stripText || x.title); }).join('   •   ');
     return (
-      '<div class="greet-strip" style="background:' + primaryTheme.stripBg + '">' +
+      '<div class="greet-strip" id="btn-open-greeting-card" role="button" tabindex="0" style="background:' + primaryTheme.stripBg + '">' +
         '<span class="greet-strip-text">' + combined + '</span>' +
-        '<button type="button" class="greet-strip-btn" id="btn-open-greeting-card">Open Card</button>' +
+        '<span class="greet-strip-btn">Open Card</span>' +
       '</div>'
     );
   }
