@@ -1100,29 +1100,32 @@
   }
   .banner {
     position: absolute;
-    left: 24px;
-    right: 24px;
-    bottom: 24px;
-    height: 112px;
-    border-radius: 22px;
+    left: 16px;
+    right: auto;
+    bottom: 18px;
+    height: auto;
+    max-width: calc(50% - 245px);
+    border-radius: 999px;
     background: #ffd34d;
     color: #1b1b1b;
-    display: flex;
+    border: 2.5px solid #1b1b1b;
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 28px;
-    font-size: 32px;
+    gap: 12px;
+    padding: 9px 14px 9px 18px;
+    font-size: 20px;
     font-weight: 800;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
     cursor: pointer;
-    z-index: 3;
+    z-index: 4;
+    white-space: nowrap;
   }
   .banner .go {
     background: #1b1b1b;
     color: #fff;
-    border-radius: 16px;
-    padding: 14px 26px;
-    font-size: 26px;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 18px;
     flex: none;
   }
 
@@ -1616,6 +1619,117 @@
     transform-origin: 0 0;
   }
 
+  /* Special Day Greetings & Ravens Game-Day Card + All-Day Strip */
+  .greet-strip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 54px;
+    padding: 8px 20px;
+    color: #ffffff;
+    font-size: 21px;
+    font-weight: 800;
+    border-bottom: 3px solid #fbbf24;
+    cursor: pointer;
+  }
+  .greet-strip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .greet-strip-btn {
+    flex: none;
+    background: #fbbf24;
+    color: #1b1b1b;
+    border: none;
+    border-radius: 10px;
+    padding: 7px 16px;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .greet-modal-card {
+    background: #fffdf8;
+    color: #1b1b1b;
+    border: 5px solid #15803d;
+    border-radius: 26px;
+    max-width: 780px;
+    width: 92%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 26px 32px;
+    text-align: center;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  }
+  body.dark .greet-modal-card {
+    background: #1c1917;
+    color: #f5f5f4;
+  }
+  .greet-emoji {
+    font-size: 56px;
+    line-height: 1.05;
+    margin-bottom: 8px;
+  }
+  .greet-title {
+    font-size: 36px;
+    font-weight: 900;
+    line-height: 1.18;
+    margin-bottom: 10px;
+  }
+  body.dark .greet-title {
+    color: #fde68a !important;
+  }
+  .greet-msg {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: #2b2622;
+    margin-bottom: 16px;
+    white-space: pre-wrap;
+  }
+  body.dark .greet-msg {
+    color: #e7e5e4;
+  }
+  .greet-photo {
+    display: block;
+    max-width: 100%;
+    max-height: 300px;
+    margin: 0 auto 16px;
+    border-radius: 16px;
+    object-fit: contain;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  }
+  .greet-divider {
+    border: none;
+    border-top: 2px dashed #d6cfc2;
+    margin: 18px 0;
+  }
+  .greet-close-btn {
+    border: none;
+    border-radius: 16px;
+    padding: 14px 34px;
+    min-height: 64px;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 900;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  }
+  .greet-row-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .greet-row-top .rule-in { flex: 1.3; min-width: 180px; }
+  .greet-row-top .date-in { width: 145px; flex: none; }
+  .greet-row-top .theme-in { flex: 1; min-width: 160px; }
+
   @media (max-width: 900px) {
     html, body { height: auto; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .screen-meds, .screen-edit { height: auto; min-height: 100vh; overflow: visible; }
@@ -1640,8 +1754,8 @@
     .ph-clock .date { font-size: 22px; }
     .ph-actions { top: auto; bottom: 20px; right: 12px; left: 12px; flex-wrap: wrap; }
     .ph-actions .btn { flex: 1; padding: 12px; font-size: 18px; }
-    .banner { bottom: 96px; height: auto; padding: 14px 16px; font-size: 20px; gap: 10px; }
-    .banner .go { font-size: 18px; padding: 10px 14px; }
+    .banner { bottom: 84px; max-width: calc(100% - 24px); font-size: 18px; }
+    .banner .go { font-size: 16px; padding: 7px 13px; }
   }
 
   @media (max-width: 540px) {
@@ -1723,7 +1837,8 @@
     'apiDeleteMed', 'apiSaveSlot', 'apiUndoHistory', 'apiSaveConfig',
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
     'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiMarkAllVideosSeen',
-    'apiGetTrees', 'apiGetTreeHtml', 'apiGetAvatars'
+    'apiGetTrees', 'apiGetTreeHtml', 'apiSaveGreetings', 'apiGetRavensSchedule', 'apiGetGreetingPhoto',
+    'apiGetAvatars'
   ];
 
   function createRunner(onOk, onErr) {
@@ -1776,7 +1891,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 65;
+  var CLIENT_BUILD_VERSION = 66;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -1794,6 +1909,13 @@
     history: [],
     todos: [],
     notes: [],
+    greetings: [],
+    ravensGames: [],
+    ravensOpponents2027: '',
+    greetingPhotoMap: {},
+    greetingModalForceOpen: false,
+    previewGreeting: null,
+    greetingClosedSig: (function () { try { return localStorage.getItem('pt_greeting_closed_sig') || ''; } catch (e) { return ''; } })(),
     photos: [],
     videos: [],
     videoSort: 'uploaded',
@@ -2642,6 +2764,11 @@
           '<div class="lbl">Missed-Dose Email Delay (minutes)</div><input type="number" class="field" id="s-missedDelayMin" value="' + esc(c.missedDelayMin || 120) + '">' +
         '</div>' +
         '<div class="settings-col">' +
+          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
+          '<div style="display:flex;gap:10px;margin:4px 0 8px">' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
+            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
+          '</div>' +
           '<div class="lbl">Theme</div><select class="field" id="s-theme">' +
             '<option value="light"' + (c.theme !== 'dark' ? ' selected' : '') + '>Light (Ravens Purple)</option>' +
             '<option value="dark"' + (c.theme === 'dark' ? ' selected' : '') + '>Dark (Black)</option>' +
@@ -2682,19 +2809,269 @@
       '<div class="settings-grid">' +
         '<div class="settings-col">' +
           '<div class="lbl">Doctor Name</div><input class="field" id="s-doctorName" value="' + esc(c.doctorName || 'Doctor') + '">' +
-          '<div class="lbl">Doctor Phone Number</div><input class="field" id="s-doctorPhone" value="' + esc(c.doctorPhone) + '" placeholder="e.g. 302-555-1234">' +
         '</div>' +
         '<div class="settings-col">' +
-          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
-          '<div style="display:flex;gap:10px;margin-top:4px">' +
-            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
-            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
-          '</div>' +
+          '<div class="lbl">Doctor Phone Number</div><input class="field" id="s-doctorPhone" value="' + esc(c.doctorPhone) + '" placeholder="e.g. 302-555-1234">' +
         '</div>' +
       '</div>' +
+      renderGreetingsSettingsSection(c) +
       (state.view === 'settings'
         ? '<div style="margin-top:20px;display:flex;justify-content:flex-end"><button type="button" class="btn call" style="max-width:280px;height:68px" id="btn-save-settings-main">Save Settings</button></div>'
         : '')
+    );
+  }
+
+  var GREETING_THEMES = {
+    holiday:   { label: '🎄 Christmas / Holiday', emoji: '🎄✨', border: '#15803d', titleColor: '#14532d', btnBg: '#15803d', stripBg: 'linear-gradient(90deg,#14532d,#991b1b)' },
+    birthday:  { label: '🎂 Birthday',            emoji: '🎂🎈', border: '#d97706', titleColor: '#92400e', btnBg: '#b45309', stripBg: 'linear-gradient(90deg,#92400e,#1e3a8a)' },
+    newyear:   { label: '🎆 New Year',            emoji: '🎆🥂', border: '#1d4ed8', titleColor: '#1e3a8a', btnBg: '#1d4ed8', stripBg: 'linear-gradient(90deg,#1e3a8a,#6d28d9)' },
+    love:      { label: '❤️ Family / Love',       emoji: '❤️💐', border: '#be123c', titleColor: '#9f1239', btnBg: '#be123c', stripBg: 'linear-gradient(90deg,#9f1239,#6d28d9)' },
+    patriotic: { label: '🇺🇸 July 4th / USA',     emoji: '🇺🇸🎆', border: '#1d4ed8', titleColor: '#1e3a8a', btnBg: '#b91c1c', stripBg: 'linear-gradient(90deg,#1e3a8a,#b91c1c)' },
+    autumn:    { label: '🍂 Thanksgiving',        emoji: '🍂🦃', border: '#c2410c', titleColor: '#9a3412', btnBg: '#c2410c', stripBg: 'linear-gradient(90deg,#9a3412,#78350f)' },
+    ravens:    { label: '🏈 Ravens Purple',       emoji: '🏈💜', border: '#241773', titleColor: '#241773', btnBg: '#241773', stripBg: 'linear-gradient(90deg,#241773,#0f172a 65%,#9e7c0c)' }
+  };
+
+  function computeClientGreetingDateISO(g, year) {
+    if (!g || !year) return '';
+    var y = parseInt(year, 10);
+    if (!y) return '';
+    var pad2 = function (n) { return String(n).padStart(2, '0'); };
+    var rule = String(g.rule || 'yearly');
+    if (rule === 'mothers_day') {
+      var may1 = new Date(y, 4, 1);
+      return y + '-05-' + pad2(1 + ((7 - may1.getDay()) % 7) + 7);
+    }
+    if (rule === 'fathers_day') {
+      var jun1 = new Date(y, 5, 1);
+      return y + '-06-' + pad2(1 + ((7 - jun1.getDay()) % 7) + 14);
+    }
+    if (rule === 'thanksgiving') {
+      var nov1 = new Date(y, 10, 1);
+      return y + '-11-' + pad2(1 + ((4 - nov1.getDay() + 7) % 7) + 21);
+    }
+    if (rule === 'easter') {
+      var a = y % 19, b = Math.floor(y / 100), c = y % 100;
+      var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+      var g1 = Math.floor((b - f + 1) / 3);
+      var h = (19 * a + b - d - g1 + 15) % 30;
+      var i = Math.floor(c / 4), k = c % 4;
+      var l = (32 + 2 * e + 2 * i - h - k) % 7;
+      var m = Math.floor((a + 11 * h + 22 * l) / 451);
+      var mo = Math.floor((h + l - 7 * m + 114) / 31);
+      var dy = ((h + l - 7 * m + 114) % 31) + 1;
+      return y + '-' + pad2(mo) + '-' + pad2(dy);
+    }
+    var raw = String(g.date || '').trim();
+    if (!raw) return '';
+    if (rule === 'once') {
+      var isoM = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (isoM) return isoM[1] + '-' + pad2(isoM[2]) + '-' + pad2(isoM[3]);
+      var usM = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (usM) return usM[3] + '-' + pad2(usM[1]) + '-' + pad2(usM[2]);
+      return '';
+    }
+    var md = raw.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+    if (md) return y + '-' + pad2(md[1]) + '-' + pad2(md[2]);
+    return '';
+  }
+
+  function resolveGreetingPhotoSrc(rawUrl) {
+    if (!rawUrl) return '';
+    var s = String(rawUrl).trim();
+    if (!s) return '';
+    if (state.greetingPhotoMap[s]) return state.greetingPhotoMap[s];
+    var m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m && s.indexOf('drive.google.com') !== -1) {
+      return 'https://lh3.googleusercontent.com/d/' + m[1] + '=w900';
+    }
+    return s;
+  }
+
+  function getTodayGreetings(nowOpt) {
+    var d = nowOpt || new Date();
+    var todayKey = todayISO(d);
+    var yr = d.getFullYear();
+    var list = [];
+    (state.greetings || []).forEach(function (g) {
+      if (!g || (!g.title && !g.message)) return;
+      if (computeClientGreetingDateISO(g, yr) === todayKey) {
+        list.push({
+          id: g.id || g.title,
+          theme: g.theme || 'holiday',
+          title: g.title || 'Special Day!',
+          message: g.message || '',
+          photoUrl: g.photoUrl || '',
+          stripText: (GREETING_THEMES[g.theme] ? GREETING_THEMES[g.theme].emoji.slice(0, 2) + ' ' : '🎉 ') + (g.title || g.message)
+        });
+      }
+    });
+    if (!state.config || state.config.ravensGreetings !== 'no') {
+      (state.ravensGames || []).forEach(function (gm) {
+        if (gm && gm.d === todayKey) {
+          var vsStr = (gm.at ? 'at ' : 'vs. ') + gm.opp;
+          var shortVs = (gm.at ? '@ ' : 'vs. ') + gm.opp;
+          var tvPart = gm.tv ? (' on ' + gm.tv) : '';
+          list.push({
+            id: 'ravens-' + gm.d,
+            theme: 'ravens',
+            title: gm.post ? 'Ravens Playoff Game Day!' : 'Ravens Game Day!',
+            message: 'Baltimore Ravens ' + vsStr + '\nKickoff: ' + (gm.t || 'TBD') + tvPart + ' — Go Ravens! 💜🖤',
+            photoUrl: '',
+            stripText: '🏈 Ravens ' + shortVs + ' · ' + (gm.t || 'TBD') + (gm.tv ? (' (' + gm.tv + ')') : '')
+          });
+        }
+      });
+    }
+    return list;
+  }
+
+  function getTodayGreetingSig(nowOpt, itemsOpt) {
+    var d = nowOpt || new Date();
+    var items = itemsOpt || getTodayGreetings(d);
+    if (!items.length) return '';
+    return todayISO(d) + '|' + items.map(function (x) { return x.id + ':' + x.title; }).join(',');
+  }
+
+  function renderGreetingStrip(nowOpt) {
+    var d = nowOpt || new Date();
+    if (d.getHours() < 6) return '';
+    var items = getTodayGreetings(d);
+    if (!items.length) return '';
+    var primaryTheme = GREETING_THEMES[items[0].theme] || GREETING_THEMES.holiday;
+    var combined = items.map(function (x) { return esc(x.stripText || x.title); }).join('   •   ');
+    return (
+      '<div class="greet-strip" id="btn-open-greeting-card" role="button" tabindex="0" style="background:' + primaryTheme.stripBg + '">' +
+        '<span class="greet-strip-text">' + combined + '</span>' +
+        '<span class="greet-strip-btn">Open Card</span>' +
+      '</div>'
+    );
+  }
+
+  function renderGreetingModal(nowOpt, dueKey) {
+    var d = nowOpt || new Date();
+    var items = [];
+    var isPreview = false;
+    if (state.previewGreeting) {
+      isPreview = true;
+      var pg = state.previewGreeting;
+      items = [{
+        id: 'preview',
+        theme: pg.theme || 'holiday',
+        title: pg.title || 'Special Day Greeting',
+        message: pg.message || '',
+        photoUrl: pg.photoUrl || ''
+      }];
+    } else {
+      var todayItems = getTodayGreetings(d);
+      if (!todayItems.length) return '';
+      var sig = getTodayGreetingSig(d, todayItems);
+      var autoShow = (d.getHours() >= 6 && state.view !== 'settings' && state.view !== 'edit' && !state.activeVideo && state.greetingClosedSig !== sig);
+      if (!state.greetingModalForceOpen && !autoShow) return '';
+      items = todayItems;
+    }
+
+    var primary = GREETING_THEMES[items[0].theme] || GREETING_THEMES.holiday;
+    var sectionsHtml = items.map(function (it, idx) {
+      var th = GREETING_THEMES[it.theme] || GREETING_THEMES.holiday;
+      var imgSrc = resolveGreetingPhotoSrc(it.photoUrl);
+      var imgHtml = imgSrc
+        ? '<img class="greet-photo" src="' + esc(imgSrc) + '" data-greet-img-raw="' + esc(it.photoUrl) + '" alt="Greeting photo">'
+        : '';
+      return (
+        (idx > 0 ? '<hr class="greet-divider">' : '') +
+        '<div class="greet-emoji">' + th.emoji + '</div>' +
+        '<div class="greet-title" style="color:' + th.titleColor + '">' + esc(it.title) + '</div>' +
+        imgHtml +
+        (it.message ? '<div class="greet-msg">' + esc(it.message) + '</div>' : '')
+      );
+    }).join('');
+
+    return (
+      '<div class="dlg" style="z-index:90">' +
+        '<div class="greet-modal-card" style="border-color:' + primary.border + '">' +
+          sectionsHtml +
+          '<button type="button" class="greet-close-btn" id="btn-close-greeting-card" style="background:' + primary.btnBg + '">' +
+            (isPreview ? '✕ Close Preview' : '❤️ Close Card') +
+          '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderGreetingsSettingsSection(c) {
+    var curYr = new Date().getFullYear();
+    var todayKey = todayISO();
+    var upcomingRavens = (state.ravensGames || []).filter(function (gm) { return gm && gm.d >= todayKey; }).slice(0, 4);
+    var ravensInfoHtml = upcomingRavens.length
+      ? 'Upcoming synced games: ' + upcomingRavens.map(function (gm) {
+          return '<b>' + esc(gm.d.slice(5).replace('-', '/')) + '</b> ' + (gm.at ? '@ ' : 'vs. ') + esc(gm.opp) + ' (' + esc(gm.t) + (gm.tv ? ', ' + esc(gm.tv) : '') + ')';
+        }).join(' · ')
+      : 'Syncing live schedule from ESPN…';
+    if (state.ravensOpponents2027) {
+      ravensInfoHtml += '<br><span style="opacity:.85"><b>2027 Opponents queued</b> (exact dates auto-populate when NFL releases 2027 schedule in May 2027): ' + esc(state.ravensOpponents2027) + '</span>';
+    }
+
+    var ruleOpts = [
+      { v: 'yearly', l: 'Yearly Date (MM/DD)' },
+      { v: 'mothers_day', l: "Mother's Day (Auto: 2nd Sun May)" },
+      { v: 'fathers_day', l: "Father's Day (Auto: 3rd Sun June)" },
+      { v: 'thanksgiving', l: 'Thanksgiving (Auto: 4th Thu Nov)' },
+      { v: 'easter', l: 'Easter Sunday (Auto yearly)' },
+      { v: 'once', l: 'One-Time Date (YYYY-MM-DD)' }
+    ];
+    var themeKeys = Object.keys(GREETING_THEMES);
+
+    var cardsHtml = (state.greetings || []).map(function (g, idx) {
+      var rule = g.rule || 'yearly';
+      var isFloating = (rule === 'mothers_day' || rule === 'fathers_day' || rule === 'thanksgiving' || rule === 'easter');
+      var nextIso = computeClientGreetingDateISO(g, curYr);
+      var dateCtrlHtml = isFloating
+        ? '<span style="font-size:15px;font-weight:800;color:#15803d;padding:6px 10px;background:#dcfce7;border-radius:10px;white-space:nowrap">Auto: ' + esc(nextIso || 'Yearly') + '</span>' +
+          '<input type="hidden" data-greet-date="' + idx + '" value="">'
+        : '<input class="field date-in" ' + (rule === 'once' ? 'type="date"' : 'type="text" placeholder="MM/DD (e.g. 12/25)"') + ' data-greet-date="' + idx + '" value="' + esc(g.date || '') + '">';
+
+      return (
+        '<div class="meet-card" data-greet-idx="' + idx + '">' +
+          '<div class="greet-row-top">' +
+            '<select class="field rule-in" data-greet-rule="' + idx + '">' +
+              ruleOpts.map(function (ro) {
+                return '<option value="' + ro.v + '"' + (rule === ro.v ? ' selected' : '') + '>' + esc(ro.l) + '</option>';
+              }).join('') +
+            '</select>' +
+            dateCtrlHtml +
+            '<select class="field theme-in" data-greet-theme="' + idx + '">' +
+              themeKeys.map(function (tk) {
+                return '<option value="' + tk + '"' + ((g.theme || 'holiday') === tk ? ' selected' : '') + '>' + esc(GREETING_THEMES[tk].label) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<button type="button" class="sm-btn blue" data-preview-greet="' + idx + '" title="Preview card">👁️ Preview</button>' +
+            '<button type="button" class="sm-btn red" data-del-greet="' + idx + '" title="Delete greeting">✕</button>' +
+          '</div>' +
+          '<input class="field" data-greet-title="' + idx + '" value="' + esc(g.title || '') + '" placeholder="Headline (e.g. Happy Birthday, Mom!)">' +
+          '<input class="field" data-greet-msg="' + idx + '" value="' + esc(g.message || '') + '" placeholder="Message on card (e.g. Wishing you the best day — we love you!)">' +
+          '<input class="field" data-greet-photo="' + idx + '" value="' + esc(g.photoUrl || '') + '" placeholder="Google Drive Picture URL (optional — shown inside greeting card)">' +
+          '<input type="hidden" data-greet-id="' + idx + '" value="' + esc(g.id || ('g-' + idx)) + '">' +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<hr class="settings-divider">' +
+      '<div>' +
+        '<div class="lbl" style="font-size:22px">🎉 Special Day Greetings &amp; 🏈 Ravens Game Days</div>' +
+        '<div class="meet-card" style="margin-top:8px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">' +
+            '<div style="font-size:18px;font-weight:800">🏈 Baltimore Ravens Game-Day Greetings (2026 &amp; 2027+ Schedule)</div>' +
+            '<select class="field" id="s-ravensGreetings" style="max-width:340px">' +
+              '<option value="yes"' + (c.ravensGreetings !== 'no' ? ' selected' : '') + '>Yes — Show kickoff time &amp; TV channel</option>' +
+              '<option value="no"' + (c.ravensGreetings === 'no' ? ' selected' : '') + '>Off</option>' +
+            '</select>' +
+          '</div>' +
+          '<div style="font-size:15px;line-height:1.45;opacity:.9">' + ravensInfoHtml + '</div>' +
+        '</div>' +
+        cardsHtml +
+        '<div style="margin-top:8px"><button type="button" class="sm-btn blue" id="btn-add-greeting">+ Add Special Day Greeting</button></div>' +
+      '</div>'
     );
   }
 
@@ -3951,42 +4328,47 @@
 
       var showDueBanner = !!dueKey && state.bannerDismissedDay !== todayISO(now) && (!state.config || state.config.alarmBanner !== 'no') && (now.getTime() >= state.snoozedUntilMs);
       var dueBannerHtml = showDueBanner
-        ? '<div class="banner" id="open-meds-banner"><span>💊 Medications are due</span><span class="go">View Meds →</span></div>'
+        ? '<div class="banner" id="open-meds-banner"><span>💊 Meds due</span><span class="go">View →</span></div>'
         : '';
 
       app.innerHTML =
         '<div class="screen-meds">' +
           renderTopBar(now) +
           renderMainTabs() +
+          renderGreetingStrip(now) +
           renderVideoBanner() +
           '<div class="screen-photos">' +
             photoHtml +
             albumsHtml +
-            (showDueBanner ? dueBannerHtml : controlsHtml) +
+            controlsHtml +
+            dueBannerHtml +
           '</div>' +
+          renderGreetingModal(now, dueKey) +
           renderVideoModal() +
         '</div>';
     } else if (state.view === 'todo') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderTodoView() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTodoView() + renderGreetingModal(now, dueKey) + '</div>';
     } else if (state.view === 'call') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderCallPeopleView() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderCallPeopleView() + renderGreetingModal(now, dueKey) + '</div>';
     } else if (state.view === 'videos') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderVideosTab() + renderVideoModal() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderVideosTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + '</div>';
     } else if (state.view === 'tree') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderTreeTab() + renderVideoModal() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTreeTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + '</div>';
     } else if (state.view === 'settings') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div></div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div>' + renderGreetingModal(now, '') + '</div>';
     } else {
       app.innerHTML =
         '<div class="screen-meds">' +
           renderTopBar(now) +
           renderMainTabs() +
+          renderGreetingStrip(now) +
           renderSnoozeBar(dueKey, now) +
           renderVideoBanner() +
           '<div class="cols">' +
             renderColumn('gene', 'Gene', geneView) +
             renderColumn('peggy', 'Peggy', peggyView) +
           '</div>' +
+          renderGreetingModal(now, dueKey) +
           renderVideoModal() +
           renderClearConfirmModal() +
         '</div>';
@@ -4047,7 +4429,8 @@
       l: src.todayLogs || {},
       c: src.config || {},
       t: src.todos || [],
-      n: src.notes || []
+      n: src.notes || [],
+      g: src.greetings || []
     });
   }
 
@@ -4064,6 +4447,7 @@
     if (res.history) state.history = res.history;
     if (res.todos) state.todos = res.todos;
     if (res.notes) state.notes = res.notes;
+    if (res.greetings) state.greetings = res.greetings;
     lastStateSig = computeStateSig(state);
   }
 
@@ -4959,8 +5343,97 @@
       });
     });
 
+    document.querySelectorAll('[data-greet-rule], [data-greet-date], [data-greet-theme], [data-greet-title], [data-greet-msg], [data-greet-photo]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var isRuleChange = el.hasAttribute('data-greet-rule');
+        saveGreetingsFromDom(isRuleChange);
+      });
+    });
+
+    var addGreetBtn = document.getElementById('btn-add-greeting');
+    if (addGreetBtn) addGreetBtn.addEventListener('click', function () {
+      var list = readGreetingsFromDom();
+      var newIdx = list.length;
+      list.push({ id: 'g-' + Date.now(), rule: 'yearly', date: '', theme: 'birthday', title: '', message: '', photoUrl: '' });
+      state.greetings = list;
+      render();
+      setTimeout(function () {
+        var inp = document.querySelector('[data-greet-title="' + newIdx + '"]');
+        if (inp) inp.focus();
+      }, 40);
+    });
+
+    document.querySelectorAll('[data-del-greet]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-del-greet'), 10);
+        var list = readGreetingsFromDom();
+        list.splice(idx, 1);
+        state.greetings = list;
+        persistGreetings(list);
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-preview-greet]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-preview-greet'), 10);
+        var list = readGreetingsFromDom();
+        state.greetings = list;
+        persistGreetings(list);
+        if (list[idx]) {
+          state.previewGreeting = list[idx];
+          render();
+        }
+      });
+    });
+
+    var openGreetBtn = document.getElementById('btn-open-greeting-card');
+    if (openGreetBtn) openGreetBtn.addEventListener('click', function () {
+      state.greetingModalForceOpen = true;
+      render();
+    });
+
+    var closeGreetBtn = document.getElementById('btn-close-greeting-card');
+    if (closeGreetBtn) closeGreetBtn.addEventListener('click', function () {
+      if (state.previewGreeting) {
+        state.previewGreeting = null;
+        render();
+        return;
+      }
+      state.greetingModalForceOpen = false;
+      var sig = getTodayGreetingSig();
+      if (sig) {
+        state.greetingClosedSig = sig;
+        try { localStorage.setItem('pt_greeting_closed_sig', sig); } catch (e) {}
+      }
+      render();
+    });
+
+    document.querySelectorAll('[data-greet-img-raw]').forEach(function (imgEl) {
+      imgEl.addEventListener('error', function () {
+        var raw = imgEl.getAttribute('data-greet-img-raw') || '';
+        if (!raw || imgEl.getAttribute('data-fb-tried')) return;
+        imgEl.setAttribute('data-fb-tried', '1');
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.withSuccessHandler(function (dataUrl) {
+            if (dataUrl) {
+              state.greetingPhotoMap[raw] = dataUrl;
+              imgEl.src = dataUrl;
+            } else {
+              imgEl.style.display = 'none';
+            }
+          }).withFailureHandler(function () {
+            imgEl.style.display = 'none';
+          }).apiGetGreetingPhoto(raw);
+        } else {
+          imgEl.style.display = 'none';
+        }
+      });
+    });
+
     var saveMainSettingsBtn = document.getElementById('btn-save-settings-main');
     if (saveMainSettingsBtn) saveMainSettingsBtn.addEventListener('click', function () {
+      saveGreetingsFromDom(false);
       saveSettingsFromDom(true);
     });
 
@@ -5086,8 +5559,62 @@
     }
   }
 
+  function readGreetingsFromDom() {
+    var rows = document.querySelectorAll('[data-greet-idx]');
+    if (!rows.length) return state.greetings || [];
+    var list = [];
+    rows.forEach(function (row) {
+      var idEl = row.querySelector('[data-greet-id]');
+      var rEl = row.querySelector('[data-greet-rule]');
+      var dEl = row.querySelector('[data-greet-date]');
+      var thEl = row.querySelector('[data-greet-theme]');
+      var tEl = row.querySelector('[data-greet-title]');
+      var mEl = row.querySelector('[data-greet-msg]');
+      var pEl = row.querySelector('[data-greet-photo]');
+      list.push({
+        id: idEl ? idEl.value : ('g-' + Date.now() + '-' + list.length),
+        rule: rEl ? rEl.value : 'yearly',
+        date: dEl ? dEl.value.trim() : '',
+        theme: thEl ? thEl.value : 'holiday',
+        title: tEl ? tEl.value.trim() : '',
+        message: mEl ? mEl.value.trim() : '',
+        photoUrl: pEl ? pEl.value.trim() : ''
+      });
+    });
+    return list;
+  }
+
+  function persistGreetings(list) {
+    lastStateSig = computeStateSig(state);
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function (saved) {
+          if (Array.isArray(saved)) {
+            state.greetings = saved;
+            lastStateSig = computeStateSig(state);
+          }
+        })
+        .withFailureHandler(function () {
+          showToast('Could not save greetings — check Wi-Fi');
+        })
+        .apiSaveGreetings(list);
+    }
+  }
+
+  function saveGreetingsFromDom(shouldRerender) {
+    if (!document.querySelectorAll('[data-greet-idx]').length) return;
+    var list = readGreetingsFromDom();
+    state.greetings = list;
+    persistGreetings(list);
+    if (shouldRerender) render();
+  }
+
   function saveSettingsFromDom(keepEditView) {
     if (!document.getElementById('s-alertEmail')) return;
+    if (document.querySelectorAll('[data-greet-idx]').length) {
+      state.greetings = readGreetingsFromDom();
+      persistGreetings(state.greetings);
+    }
     var contacts = readMeetContactsFromDom();
     var findUrl = function (label, fallbackIdx) {
       var found = contacts.find(function (c) { return c.name.toLowerCase() === label; });
@@ -5117,7 +5644,8 @@
       medFormat: document.getElementById('s-medFormat').value,
       soundType: document.getElementById('s-soundType').value,
       alarmBanner: document.getElementById('s-alarmBanner').value,
-      snoozeMin: parseInt(document.getElementById('s-snoozeMin').value, 10) || 10
+      snoozeMin: parseInt(document.getElementById('s-snoozeMin').value, 10) || 10,
+      ravensGreetings: document.getElementById('s-ravensGreetings') ? document.getElementById('s-ravensGreetings').value : (state.config.ravensGreetings || 'yes')
     };
     state.config = Object.assign({}, state.config, payload);
     resetPhotoTimer();
@@ -5340,6 +5868,8 @@
       state.editMed = null;
       state.deleteTarget = null;
       state.manualView = null;
+      state.previewGreeting = null;
+      state.greetingModalForceOpen = false;
       treeRuntime.openId = null;
       state.view = 'photos';
       render();
@@ -5382,6 +5912,8 @@
       state.showCallOthers = false;
       state.manualView = null;
       state.dismissedDueKey = '';
+      state.previewGreeting = null;
+      state.greetingModalForceOpen = false;
       treeRuntime.openId = null;
       state.view = 'meds';
       render();
@@ -5392,6 +5924,13 @@
     if ((shouldBeMeds && state.view === 'photos') || (!shouldBeMeds && state.view === 'meds' && state.manualView !== 'meds') || (state.view === 'meds' && (dueChanged || waitChanged))) {
       render();
       return;
+    }
+    if (now.getHours() >= 6 && !document.getElementById('btn-close-greeting-card')) {
+      var todayGreetItems = getTodayGreetings(now);
+      if (todayGreetItems.length > 0 && state.greetingClosedSig !== getTodayGreetingSig(now, todayGreetItems)) {
+        render();
+        return;
+      }
     }
     if (dueKey && state.lastChimedDueKey !== dueKey) {
       maybePlayAlarm(dueKey, now);
@@ -5414,12 +5953,108 @@
     }
   });
 
+  var RAVENS_2027_OPPONENTS = 'Home: Bengals, Browns, Steelers, Chiefs, Chargers, Cardinals, 49ers (+1 AFC South) · Away: Bengals, Browns, Steelers, Broncos, Raiders, Rams, Seahawks (+1 AFC East)';
+
+  function parseClientEspnRavensEvents(events, isPost) {
+    if (!Array.isArray(events)) return [];
+    var out = [];
+    events.forEach(function (ev) {
+      if (!ev || !ev.date) return;
+      var dt = new Date(String(ev.date).replace(/T(\d{2}:\d{2})Z$/, 'T$1:00Z'));
+      if (isNaN(dt.getTime())) return;
+      var dateISO = '', timeStr = 'Time TBD';
+      try {
+        var parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/New_York',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: 'numeric', minute: '2-digit', hour12: false
+        }).formatToParts(dt);
+        var mp = {};
+        parts.forEach(function (p) { mp[p.type] = p.value; });
+        var h24 = parseInt(mp.hour || '0', 10) % 24;
+        var mn = mp.minute || '00';
+        dateISO = mp.year + '-' + mp.month + '-' + mp.day;
+        if (!(h24 === 0 && mn === '00')) {
+          timeStr = ((h24 % 12) || 12) + ':' + mn + ' ' + (h24 >= 12 ? 'PM' : 'AM');
+        }
+      } catch (e) {
+        dateISO = todayISO(dt);
+      }
+      var comp = (ev.competitions && ev.competitions[0]) || {};
+      var opp = '', isAway = false;
+      (comp.competitors || []).forEach(function (c) {
+        var abbr = (c && c.team && c.team.abbreviation) || '';
+        var disp = (c && c.team && (c.team.displayName || c.team.name)) || '';
+        if (abbr === 'BAL' || /Ravens/i.test(disp)) isAway = (c.homeAway === 'away');
+        else if (disp) opp = disp;
+      });
+      var tvList = [];
+      (comp.broadcasts || []).forEach(function (b) {
+        var sn = (b && b.media && b.media.shortName) || '';
+        if (sn && tvList.indexOf(sn) === -1) tvList.push(sn);
+      });
+      out.push({ d: dateISO, opp: opp || 'Opponent', at: isAway, t: timeStr, tv: tvList.join(' / '), post: !!isPost });
+    });
+    return out;
+  }
+
+  function loadRavensSchedule() {
+    state.ravensOpponents2027 = RAVENS_2027_OPPONENTS;
+    try {
+      var cached = JSON.parse(localStorage.getItem('pt_ravens_cache_v1') || 'null');
+      if (cached && Array.isArray(cached.games) && cached.games.length > 0) {
+        state.ravensGames = cached.games;
+        if (Date.now() - (cached.ts || 0) < 43200000) return;
+      }
+    } catch (e) {}
+
+    var curYr = new Date().getFullYear();
+    var yrs = [2026, 2027];
+    if (yrs.indexOf(curYr) === -1) yrs.push(curYr);
+    if (yrs.indexOf(curYr + 1) === -1) yrs.push(curYr + 1);
+    var reqs = [];
+    yrs.forEach(function (yr) {
+      [2, 3].forEach(function (st) {
+        reqs.push(
+          fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/bal/schedule?season=' + yr + '&seasontype=' + st)
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { return j ? parseClientEspnRavensEvents(j.events || [], st === 3) : []; })
+            .catch(function () { return []; })
+        );
+      });
+    });
+
+    Promise.all(reqs).then(function (batches) {
+      var byDate = {};
+      batches.forEach(function (arr) {
+        arr.forEach(function (gm) { byDate[gm.d] = gm; });
+      });
+      var merged = Object.keys(byDate).sort().map(function (k) { return byDate[k]; });
+      if (merged.length > 0) {
+        var prevJson = JSON.stringify(state.ravensGames || []);
+        state.ravensGames = merged;
+        try { localStorage.setItem('pt_ravens_cache_v1', JSON.stringify({ ts: Date.now(), games: merged })); } catch (e) {}
+        if (JSON.stringify(merged) !== prevJson && !state.activeVideo) render();
+        return;
+      }
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(function (res) {
+          if (res && Array.isArray(res.games) && res.games.length) {
+            state.ravensGames = res.games;
+            if (!state.activeVideo) render();
+          }
+        }).apiGetRavensSchedule(false);
+      }
+    });
+  }
+
   window.addEventListener('online', function () {
     loadState();
     loadPhotos();
     loadVideos();
     loadTrees();
     loadAvatars();
+    loadRavensSchedule();
   });
 
   loadState();
@@ -5427,6 +6062,7 @@
   loadVideos();
   loadTrees();
   loadAvatars();
+  loadRavensSchedule();
   requestWakeLock();
   setInterval(tickClock, 15000);
   resetPhotoTimer();
@@ -5434,6 +6070,7 @@
   setInterval(loadPhotos, 300000);
   setInterval(loadVideos, 300000);
   setInterval(loadTrees, 300000);
+  setInterval(loadRavensSchedule, 21600000);
 })();
 </script>
 
