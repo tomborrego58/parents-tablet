@@ -1311,12 +1311,27 @@
     background: #26221f;
     border-color: #4a433c;
   }
+  .tree-files-bar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: #faf7f2;
+    border-bottom: 2px solid #dfd7c8;
+    z-index: 5;
+  }
+  body.dark .tree-files-bar {
+    background: #1f1c19;
+    border-color: #3d3731;
+  }
   .tree-file-pill {
-    border: 2.5px solid #7a3b1d;
+    border: 3px solid #15803d;
     background: #ffffff;
-    color: #7a3b1d;
-    border-radius: 999px;
-    padding: 8px 16px;
+    color: #15803d;
+    border-radius: 12px;
+    padding: 8px 18px;
     min-height: 48px;
     font-family: inherit;
     font-size: 18px;
@@ -1325,16 +1340,18 @@
     white-space: nowrap;
   }
   .tree-file-pill.on {
-    background: #7a3b1d;
+    background: #15803d;
+    border-color: #15803d;
     color: #ffffff;
   }
   body.dark .tree-file-pill {
-    background: #2a2623;
-    color: #f3b58d;
-    border-color: #e59a6e;
+    background: #1c1917;
+    color: #4ade80;
+    border-color: #22c55e;
   }
   body.dark .tree-file-pill.on {
-    background: #c2642d;
+    background: #15803d;
+    border-color: #22c55e;
     color: #ffffff;
   }
   .tree-btn {

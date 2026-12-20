@@ -1322,12 +1322,27 @@
     background: #26221f;
     border-color: #4a433c;
   }
+  .tree-files-bar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: #faf7f2;
+    border-bottom: 2px solid #dfd7c8;
+    z-index: 5;
+  }
+  body.dark .tree-files-bar {
+    background: #1f1c19;
+    border-color: #3d3731;
+  }
   .tree-file-pill {
-    border: 2.5px solid #7a3b1d;
+    border: 3px solid #15803d;
     background: #ffffff;
-    color: #7a3b1d;
-    border-radius: 999px;
-    padding: 8px 16px;
+    color: #15803d;
+    border-radius: 12px;
+    padding: 8px 18px;
     min-height: 48px;
     font-family: inherit;
     font-size: 18px;
@@ -1336,16 +1351,18 @@
     white-space: nowrap;
   }
   .tree-file-pill.on {
-    background: #7a3b1d;
+    background: #15803d;
+    border-color: #15803d;
     color: #ffffff;
   }
   body.dark .tree-file-pill {
-    background: #2a2623;
-    color: #f3b58d;
-    border-color: #e59a6e;
+    background: #1c1917;
+    color: #4ade80;
+    border-color: #22c55e;
   }
   body.dark .tree-file-pill.on {
-    background: #c2642d;
+    background: #15803d;
+    border-color: #22c55e;
     color: #ffffff;
   }
   .tree-btn {
@@ -1759,7 +1776,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 64;
+  var CLIENT_BUILD_VERSION = 65;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -3520,12 +3537,9 @@
       ensureTreeHtmlLoaded(activeId);
     }
 
-    var pillsHtml = '';
-    if (list.length > 1) {
-      pillsHtml = list.map(function (t) {
-        return '<button type="button" class="tree-file-pill' + (t.id === activeId ? ' on' : '') + '" data-tree-file="' + esc(t.id) + '">🌳 ' + esc(t.name) + '</button>';
-      }).join('');
-    }
+    var pillsHtml = list.map(function (t) {
+      return '<button type="button" class="tree-file-pill' + (t.id === activeId ? ' on' : '') + '" data-tree-file="' + esc(t.id) + '">🌳 ' + esc(t.name) + '</button>';
+    }).join('');
     if (entry && entry.dataset && entry.dataset.length > 1) {
       pillsHtml += entry.dataset.map(function (b, idx) {
         return '<button type="button" class="tree-file-pill' + (idx === (state.activeTreeBranch || 0) ? ' on' : '') + '" data-tree-branch="' + idx + '">' + esc(b.h || ('Branch ' + (idx + 1))) + '</button>';
@@ -3534,13 +3548,11 @@
 
     var toolbarHtml =
       '<div class="tree-toolbar">' +
-        pillsHtml +
-        (pillsHtml ? '<div style="width:2px;height:32px;background:#cfc5b6;margin:0 2px"></div>' : '') +
         '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-out">🔍 − Zoom Out</button>' +
         '<button type="button" class="tree-btn zoom" id="btn-tree-zoom-in">🔍 + Zoom In</button>' +
-        '<button type="button" class="tree-btn" id="btn-tree-home">🏠 Back to Home</button>' +
         '<button type="button" class="tree-btn" id="btn-tree-fit">⛶ Whole Tree</button>' +
-      '</div>';
+      '</div>' +
+      (pillsHtml ? '<div class="tree-files-bar">' + pillsHtml + '</div>' : '');
 
     if (!entry) {
       return (
