@@ -51,6 +51,8 @@ function dispatchApi_(action, args) {
     case 'apiGetVideoData': return apiGetVideoData(a[0]);
     case 'apiMarkVideoWatched': return apiMarkVideoWatched(a[0], a[1]);
     case 'apiMarkAllVideosSeen': return apiMarkAllVideosSeen(a[0]);
+    case 'apiGetTrees': return apiGetTrees();
+    case 'apiGetTreeHtml': return apiGetTreeHtml(a[0]);
     case 'apiGetAvatars': return apiGetAvatars();
     default: throw new Error('Unknown action: ' + action);
   }
@@ -135,6 +137,14 @@ function apiMarkVideoWatched(videoId, wasViewed) {
 
 function apiMarkAllVideosSeen(maxCreatedMs) {
   return markAllVideosSeen(maxCreatedMs);
+}
+
+function apiGetTrees() {
+  return getDriveTrees();
+}
+
+function apiGetTreeHtml(fileId) {
+  return getTreeHtml(fileId);
 }
 
 function apiGetAvatars() {

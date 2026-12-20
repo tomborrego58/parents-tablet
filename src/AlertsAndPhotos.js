@@ -437,6 +437,114 @@ function getVideoData(fileId) {
   }
 }
 
+function cleanHtmlTitle_(rawName) {
+  return String(rawName || 'Family Tree').replace(/\.html?$/i, '').trim() || 'Family Tree';
+}
+
+function isHtmlFile_(name, mime) {
+  var m = String(mime || '').toLowerCase();
+  var n = String(name || '').toLowerCase();
+  return m === 'text/html' || /\.html?$/.test(n);
+}
+
+function getDriveTrees() {
+  var props = getProps_();
+  var cfg = getConfig_(props);
+  var folderId = extractDriveFolderId_(cfg.treeFolderId);
+  if (!folderId || typeof DriveApp === 'undefined') return [];
+
+  var safeId = String(folderId).replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeId) return [];
+
+  if (typeof UrlFetchApp !== 'undefined' && typeof ScriptApp !== 'undefined') {
+    try {
+      var token = ScriptApp.getOAuthToken();
+      var q = "'" + safeId + "' in parents and trashed = false";
+      var allFiles = [];
+      var pageToken = '';
+      do {
+        var url = 'https://www.googleapis.com/drive/v3/files'
+          + '?q=' + encodeURIComponent(q)
+          + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,mimeType,modifiedTime,size)')
+          + '&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true'
+          + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+        var resp = UrlFetchApp.fetch(url, {
+          headers: { Authorization: 'Bearer ' + token },
+          muteHttpExceptions: true
+        });
+        if (resp.getResponseCode() !== 200) { allFiles = null; break; }
+        var data = JSON.parse(resp.getContentText() || '{}');
+        var batch = data.files || [];
+        for (var i = 0; i < batch.length; i++) {
+          if (isHtmlFile_(batch[i].name, batch[i].mimeType)) allFiles.push(batch[i]);
+        }
+        pageToken = data.nextPageToken || '';
+      } while (pageToken && allFiles.length < 500);
+
+      if (allFiles !== null) {
+        var mapped = allFiles.map(function (f) {
+          return {
+            id: f.id,
+            name: cleanHtmlTitle_(f.name),
+            modifiedMs: f.modifiedTime ? new Date(f.modifiedTime).getTime() : 0
+          };
+        });
+        mapped.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        return mapped;
+      }
+    } catch (e) {}
+  }
+
+  try {
+    var folder = DriveApp.getFolderById(safeId);
+    var it = folder.getFiles();
+    var list = [];
+    while (it.hasNext()) {
+      var f = it.next();
+      if (isHtmlFile_(f.getName(), f.getMimeType())) {
+        list.push({
+          id: f.getId(),
+          name: cleanHtmlTitle_(f.getName()),
+          modifiedMs: f.getLastUpdated() ? f.getLastUpdated().getTime() : 0
+        });
+      }
+    }
+    list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return list;
+  } catch (e2) {
+    return [];
+  }
+}
+
+function getTreeHtml(fileId) {
+  if (!fileId || typeof DriveApp === 'undefined') return null;
+  var props = getProps_();
+  var cfg = getConfig_(props);
+  var folderId = extractDriveFolderId_(cfg.treeFolderId);
+  if (!folderId) return null;
+
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var inFolder = false;
+    var parents = file.getParents();
+    while (parents.hasNext()) {
+      if (parents.next().getId() === folderId) {
+        inFolder = true;
+        break;
+      }
+    }
+    if (!inFolder) return null;
+    if (file.getSize() > 10 * 1024 * 1024) return null;
+    return {
+      id: fileId,
+      name: cleanHtmlTitle_(file.getName()),
+      html: file.getBlob().getDataAsString('UTF-8')
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 function getAvatarMap() {
   var props = getProps_();
   var cfg = getConfig_(props);
@@ -585,6 +693,8 @@ if (typeof module !== 'undefined' && module.exports) {
     extractDriveFolderId_: extractDriveFolderId_,
     buildDailySummaryText_: buildDailySummaryText_,
     runScheduledChecks: runScheduledChecks,
-    notifyCall: notifyCall
+    notifyCall: notifyCall,
+    getDriveTrees: getDriveTrees,
+    getTreeHtml: getTreeHtml
   };
 }

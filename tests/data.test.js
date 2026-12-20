@@ -263,3 +263,75 @@ test('markAllVideosSeen stores a compact watermark timestamp for unlimited archi
   assert.equal(store[data.STORE_KEYS.VIDEO_SEEN_BEFORE_MS], String(now.getTime() + 5000));
   assert.equal(store[data.STORE_KEYS.WATCHED_VIDEOS], '[]');
 });
+
+test('Family Tree Drive APIs list .html files, enforce folder parent security, and dispatch via Code.js', () => {
+  installMockServices();
+  Object.assign(global, alerts);
+  const code = require('../src/Code.js');
+
+  const cfg = data.saveConfig({ treeFolderId: 'https://drive.google.com/drive/folders/TREE_FOLDER_99?usp=sharing' });
+  assert.ok(cfg.treeFolderId.includes('TREE_FOLDER_99'));
+
+  const mockFiles = [
+    { id: 'f2', name: 'Wattles Side.html', mime: 'text/html', parent: 'TREE_FOLDER_99', body: '<html>Wattles</html>' },
+    { id: 'f1', name: 'Borrego Side.htm', mime: 'text/plain', parent: 'TREE_FOLDER_99', body: '<html>Borrego</html>' },
+    { id: 'f3', name: 'ignore-photo.jpg', mime: 'image/jpeg', parent: 'TREE_FOLDER_99', body: 'img' },
+    { id: 'outside', name: 'Secret.html', mime: 'text/html', parent: 'OTHER_FOLDER', body: 'secret' }
+  ];
+
+  global.DriveApp = {
+    getFolderById(fid) {
+      assert.equal(fid, 'TREE_FOLDER_99');
+      const inFolder = mockFiles.filter((f) => f.parent === fid);
+      let idx = 0;
+      return {
+        getFiles() {
+          return {
+            hasNext() { return idx < inFolder.length; },
+            next() {
+              const f = inFolder[idx++];
+              return {
+                getId() { return f.id; },
+                getName() { return f.name; },
+                getMimeType() { return f.mime; },
+                getLastUpdated() { return new Date(2026, 11, 20); }
+              };
+            }
+          };
+        }
+      };
+    },
+    getFileById(fileId) {
+      const f = mockFiles.find((x) => x.id === fileId);
+      if (!f) throw new Error('Not found');
+      let pDone = false;
+      return {
+        getName() { return f.name; },
+        getSize() { return f.body.length; },
+        getParents() {
+          return {
+            hasNext() { return !pDone; },
+            next() { pDone = true; return { getId() { return f.parent; } }; }
+          };
+        },
+        getBlob() {
+          return { getDataAsString() { return f.body; } };
+        }
+      };
+    }
+  };
+
+  const trees = code.dispatchApi_('apiGetTrees', []);
+  assert.equal(trees.length, 2);
+  assert.equal(trees[0].name, 'Borrego Side');
+  assert.equal(trees[1].name, 'Wattles Side');
+
+  const okTree = code.dispatchApi_('apiGetTreeHtml', ['f1']);
+  assert.equal(okTree.name, 'Borrego Side');
+  assert.equal(okTree.html, '<html>Borrego</html>');
+
+  const blocked = code.dispatchApi_('apiGetTreeHtml', ['outside']);
+  assert.equal(blocked, null);
+
+  delete global.DriveApp;
+});
