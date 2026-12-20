@@ -874,6 +874,11 @@
           '<div class="lbl">Missed-Dose Email Delay (minutes)</div><input type="number" class="field" id="s-missedDelayMin" value="' + esc(c.missedDelayMin || 120) + '">' +
         '</div>' +
         '<div class="settings-col">' +
+          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
+          '<div style="display:flex;gap:10px;margin:4px 0 8px">' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
+            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
+          '</div>' +
           '<div class="lbl">Theme</div><select class="field" id="s-theme">' +
             '<option value="light"' + (c.theme !== 'dark' ? ' selected' : '') + '>Light (Ravens Purple)</option>' +
             '<option value="dark"' + (c.theme === 'dark' ? ' selected' : '') + '>Dark (Black)</option>' +
@@ -914,14 +919,9 @@
       '<div class="settings-grid">' +
         '<div class="settings-col">' +
           '<div class="lbl">Doctor Name</div><input class="field" id="s-doctorName" value="' + esc(c.doctorName || 'Doctor') + '">' +
-          '<div class="lbl">Doctor Phone Number</div><input class="field" id="s-doctorPhone" value="' + esc(c.doctorPhone) + '" placeholder="e.g. 302-555-1234">' +
         '</div>' +
         '<div class="settings-col">' +
-          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
-          '<div style="display:flex;gap:10px;margin-top:4px">' +
-            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
-            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
-          '</div>' +
+          '<div class="lbl">Doctor Phone Number</div><input class="field" id="s-doctorPhone" value="' + esc(c.doctorPhone) + '" placeholder="e.g. 302-555-1234">' +
         '</div>' +
       '</div>' +
       renderGreetingsSettingsSection(c) +
@@ -1043,7 +1043,9 @@
   }
 
   function renderGreetingStrip(nowOpt) {
-    var items = getTodayGreetings(nowOpt);
+    var d = nowOpt || new Date();
+    if (d.getHours() < 6) return '';
+    var items = getTodayGreetings(d);
     if (!items.length) return '';
     var primaryTheme = GREETING_THEMES[items[0].theme] || GREETING_THEMES.holiday;
     var combined = items.map(function (x) { return esc(x.stripText || x.title); }).join('   •   ');
@@ -1056,6 +1058,7 @@
   }
 
   function renderGreetingModal(nowOpt, dueKey) {
+    var d = nowOpt || new Date();
     var items = [];
     var isPreview = false;
     if (state.previewGreeting) {
@@ -1069,10 +1072,10 @@
         photoUrl: pg.photoUrl || ''
       }];
     } else {
-      var todayItems = getTodayGreetings(nowOpt);
+      var todayItems = getTodayGreetings(d);
       if (!todayItems.length) return '';
-      var sig = getTodayGreetingSig(nowOpt, todayItems);
-      var autoShow = (state.view === 'photos' && !dueKey && !state.activeVideo && state.greetingClosedSig !== sig);
+      var sig = getTodayGreetingSig(d, todayItems);
+      var autoShow = (d.getHours() >= 6 && state.view !== 'settings' && state.view !== 'edit' && !state.activeVideo && state.greetingClosedSig !== sig);
       if (!state.greetingModalForceOpen && !autoShow) return '';
       items = todayItems;
     }
@@ -4031,6 +4034,13 @@
     if ((shouldBeMeds && state.view === 'photos') || (!shouldBeMeds && state.view === 'meds' && state.manualView !== 'meds') || (state.view === 'meds' && (dueChanged || waitChanged))) {
       render();
       return;
+    }
+    if (now.getHours() >= 6 && !document.getElementById('btn-close-greeting-card')) {
+      var todayGreetItems = getTodayGreetings(now);
+      if (todayGreetItems.length > 0 && state.greetingClosedSig !== getTodayGreetingSig(now, todayGreetItems)) {
+        render();
+        return;
+      }
     }
     if (dueKey && state.lastChimedDueKey !== dueKey) {
       maybePlayAlarm(dueKey, now);
