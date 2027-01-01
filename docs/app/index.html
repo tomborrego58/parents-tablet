@@ -1893,7 +1893,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 67;
+  var CLIENT_BUILD_VERSION = 68;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -3408,14 +3408,19 @@
   function renderCallPeopleView() {
     var cfg = state.config || {};
     var contacts = getMeetContactsFromConfig(cfg);
-    var meetAppIntent = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.tachyon;S.browser_fallback_url=https%3A%2F%2Fmeet.google.com%2F;end';
+    var isAndroid = /Android/i.test(navigator.userAgent || '');
+    var meetAppIntent = isAndroid
+      ? 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.tachyon;end'
+      : 'https://meet.google.com/';
+    var meetTargetAttr = isAndroid ? 'target="_top"' : 'target="_blank" rel="noopener"';
 
     var cards = contacts.filter(function (c) { return c.name; }).map(function (c) {
       var contactEmail = c.email || (c.name.toLowerCase() === 'tom' ? (cfg.alertEmail || '') : (c.name.toLowerCase() === 'katie' ? (cfg.katieEmail || '') : ''));
       var phoneBtn = c.phone
         ? '<a class="call-big-btn" style="background:#1f8a3b" target="_top" href="tel:' + esc(c.phone) + '">📞 Phone</a>'
         : '<button type="button" class="call-big-btn" style="background:#5b5b5b" onclick="return false;">📞 No Phone</button>';
-      var videoBtn = '<a class="call-big-btn" style="background:#2f5fb3" target="_top" data-copy-email="' + esc(contactEmail) + '" href="' + meetAppIntent + '">📹 Video</a>';
+      var desktopUrl = (!isAndroid && c.url && /^https?:\/\//i.test(c.url)) ? c.url : meetAppIntent;
+      var videoBtn = '<a class="call-big-btn" style="background:#2f5fb3" ' + meetTargetAttr + ' data-copy-email="' + esc(contactEmail) + '" href="' + esc(desktopUrl) + '">📹 Video</a>';
 
       return (
         '<div class="call-person-card">' +
@@ -3479,7 +3484,7 @@
             '<div class="lbl" style="margin-top:0">Email address to video call (optional — copied for Meet)</div>' +
             '<input type="email" class="field" id="dial-email-input" value="' + esc(state.dialEmail || '') + '" placeholder="name@gmail.com">' +
             '<div class="bb" style="margin-top:18px">' +
-              '<a class="btn photos" style="height:72px;text-decoration:none" target="_top" id="btn-open-meet-email" href="' + meetAppIntent + '">📹 Open Meet</a>' +
+              '<a class="btn photos" style="height:72px;text-decoration:none" ' + meetTargetAttr + ' id="btn-open-meet-email" href="' + esc(meetAppIntent) + '">📹 Open Meet</a>' +
               '<button type="button" class="btn edit" style="height:72px" id="btn-close-dialpad">Cancel</button>' +
             '</div>' +
           '</div></div>';
@@ -4692,44 +4697,38 @@
       state.dialEmail = dialEmailInp.value;
     });
 
-    var copyTextSafe = function (txt) {
+    var copyEmailNonBlocking = function (txt) {
       if (!txt) return false;
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt);
+          navigator.clipboard.writeText(txt).catch(function () {});
           return true;
         }
       } catch (e) {}
+      return false;
+    };
+
+    var launchMeetViaFullyIfAvailable = function () {
       try {
-        var ta = document.createElement('textarea');
-        ta.value = txt;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        return true;
-      } catch (e2) {
-        return false;
-      }
+        if (typeof fully !== 'undefined' && typeof fully.startApplication === 'function') {
+          fully.startApplication('com.google.android.apps.tachyon');
+        }
+      } catch (e) {}
     };
 
     document.querySelectorAll('[data-copy-email]').forEach(function (el) {
       el.addEventListener('click', function () {
         var em = (el.getAttribute('data-copy-email') || '').trim();
-        if (em && copyTextSafe(em)) {
-          showToast('Copied ' + em + ' for Meet');
-        }
+        copyEmailNonBlocking(em);
+        launchMeetViaFullyIfAvailable();
       });
     });
 
     var openMeetEmail = document.getElementById('btn-open-meet-email');
     if (openMeetEmail) openMeetEmail.addEventListener('click', function () {
       var em = (state.dialEmail || '').trim();
-      if (em && copyTextSafe(em)) {
-        showToast('Copied ' + em + ' — paste in Meet');
-      }
+      copyEmailNonBlocking(em);
+      launchMeetViaFullyIfAvailable();
       state.showCallOthers = false;
     });
 
