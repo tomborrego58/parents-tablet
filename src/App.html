@@ -7,6 +7,8 @@
   try {
     if (typeof fully !== 'undefined' && typeof fully.setBooleanSetting === 'function') {
       fully.setBooleanSetting('disableVolumeButtons', false);
+      fully.setBooleanSetting('disableIncomingCalls', false);
+      fully.setBooleanSetting('disableNotifications', false);
     }
   } catch (e) {}
 
@@ -874,10 +876,11 @@
           '<div class="lbl">Missed-Dose Email Delay (minutes)</div><input type="number" class="field" id="s-missedDelayMin" value="' + esc(c.missedDelayMin || 120) + '">' +
         '</div>' +
         '<div class="settings-col">' +
-          '<div class="lbl">Tablet Wi-Fi &amp; Sound</div>' +
-          '<div style="display:flex;gap:10px;margin:4px 0 8px">' +
-            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi Networks</a>' +
-            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:20px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Sound &amp; Volume</a>' +
+          '<div class="lbl">Tablet Wi-Fi, Sound &amp; Reload</div>' +
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px">' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:19px;flex:1" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi</a>' +
+            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:19px;flex:1" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Volume</a>' +
+            '<button type="button" class="btn call" style="height:62px;font-size:19px;flex:1" id="btn-reload-app">🔄 Reload App</button>' +
           '</div>' +
           '<div class="lbl">Theme</div><select class="field" id="s-theme">' +
             '<option value="light"' + (c.theme !== 'dark' ? ' selected' : '') + '>Light (Ravens Purple)</option>' +
@@ -3560,6 +3563,19 @@
         ev.preventDefault();
         showToast('Use this button on the Samsung tablet to adjust volume');
       }
+    });
+
+    var reloadAppBtn = document.getElementById('btn-reload-app');
+    if (reloadAppBtn) reloadAppBtn.addEventListener('click', function () {
+      showToast('Reloading latest version…');
+      setTimeout(function () {
+        try {
+          if (typeof fully !== 'undefined' && typeof fully.clearCache === 'function') {
+            fully.clearCache();
+          }
+        } catch (e) {}
+        window.location.replace(window.location.pathname + '?_v=' + Date.now());
+      }, 150);
     });
 
     var addMeetBtn = document.getElementById('btn-add-meet');
