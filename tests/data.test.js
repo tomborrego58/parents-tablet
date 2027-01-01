@@ -406,3 +406,42 @@ test('Special Day Greetings compute exact floating holiday dates across years an
   assert.deepEqual(games[1], { d: '2026-12-31', opp: 'Cincinnati Bengals', at: true, t: '8:15 PM', tv: 'Prime Video', post: false });
   assert.deepEqual(games[2], { d: '2027-01-10', opp: 'Pittsburgh Steelers', at: false, t: 'Time TBD', tv: '', post: false });
 });
+
+test('Remote Ring Tablet lifecycle: trigger, sanitize Meet room URLs, expire at 90s, and answer/dismiss', () => {
+  installMockServices();
+  Object.assign(global, data);
+  const code = require('../src/Code.js');
+
+  // External non-Meet URLs must be stripped for safety
+  assert.equal(data.sanitizeMeetRoomUrl_('https://evil.example.com/room'), '');
+  assert.equal(data.sanitizeMeetRoomUrl_('meet.google.com/abc-defg-hij'), 'https://meet.google.com/abc-defg-hij');
+
+  const t0 = new Date('2027-01-01T14:00:00Z');
+  const triggered = data.triggerRingTablet({
+    caller: 'Tom',
+    url: 'meet.google.com/abc-defg-hij',
+    email: 'family@example.com'
+  }, t0);
+  assert.equal(triggered.isActive, true);
+  assert.equal(triggered.remainingMs, 90000);
+  assert.equal(triggered.ring.caller, 'Tom');
+  assert.equal(triggered.ring.url, 'https://meet.google.com/abc-defg-hij');
+
+  // Mid-ring check at +30s
+  const mid = data.getActiveRing(new Date(t0.getTime() + 30000));
+  assert.equal(mid.isActive, true);
+  assert.equal(mid.remainingMs, 60000);
+
+  // Expiry check at +91s
+  const expired = data.getActiveRing(new Date(t0.getTime() + 91000));
+  assert.equal(expired.isActive, false);
+  assert.equal(expired.remainingMs, 0);
+
+  // Answering via RPC dispatchApi_ stops active ring immediately
+  const viaRpc = code.dispatchApi_('apiRingTablet', [{ caller: 'Katie', url: 'https://evil.example.com/x' }]);
+  assert.equal(viaRpc.isActive, true);
+  assert.equal(viaRpc.ring.url, '');
+  const answered = code.dispatchApi_('apiRespondRing', [viaRpc.ring.id, 'answered']);
+  assert.equal(answered.isActive, false);
+  assert.equal(answered.ring.status, 'answered');
+});

@@ -82,7 +82,7 @@ const shim = `<script>
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
     'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiMarkAllVideosSeen',
     'apiGetTrees', 'apiGetTreeHtml', 'apiSaveGreetings', 'apiGetRavensSchedule', 'apiGetGreetingPhoto',
-    'apiGetAvatars'
+    'apiGetAvatars', 'apiRingTablet', 'apiCheckRing', 'apiRespondRing'
   ];
 
   function createRunner(onOk, onErr) {
