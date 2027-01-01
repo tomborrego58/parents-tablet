@@ -57,6 +57,9 @@ function dispatchApi_(action, args) {
     case 'apiGetRavensSchedule': return apiGetRavensSchedule(a[0]);
     case 'apiGetGreetingPhoto': return apiGetGreetingPhoto(a[0]);
     case 'apiGetAvatars': return apiGetAvatars();
+    case 'apiRingTablet': return apiRingTablet(a[0]);
+    case 'apiCheckRing': return apiCheckRing();
+    case 'apiRespondRing': return apiRespondRing(a[0], a[1]);
     default: throw new Error('Unknown action: ' + action);
   }
 }
@@ -164,6 +167,18 @@ function apiGetGreetingPhoto(photoUrl) {
 
 function apiGetAvatars() {
   return getAvatarMap();
+}
+
+function apiRingTablet(input) {
+  return triggerRingTablet(input);
+}
+
+function apiCheckRing() {
+  return getActiveRing();
+}
+
+function apiRespondRing(ringId, action) {
+  return respondRingTablet(ringId, action);
 }
 
 if (typeof module !== 'undefined' && module.exports) {

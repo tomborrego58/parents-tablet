@@ -1732,6 +1732,113 @@
   .greet-row-top .date-in { width: 145px; flex: none; }
   .greet-row-top .theme-in { flex: 1; min-width: 160px; }
 
+  .ring-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    background: rgba(0, 0, 0, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .ring-card {
+    background: #ffffff;
+    color: #111111;
+    border: 7px solid #1f8a3b;
+    border-radius: 28px;
+    max-width: 660px;
+    width: 100%;
+    padding: 30px 32px;
+    text-align: center;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    animation: ringPulseBorder 1.2s infinite alternate;
+  }
+  @keyframes ringPulseBorder {
+    from { border-color: #1f8a3b; transform: scale(1); }
+    to { border-color: #f59e0b; transform: scale(1.012); }
+  }
+  .ring-avatar-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .ring-avatar-wrap .avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 42px;
+    border: 4px solid #1f8a3b;
+    background: #2f5fb3;
+    color: #ffffff;
+  }
+  .ring-title {
+    font-size: 38px;
+    font-weight: 900;
+    color: #111111;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+  .ring-sub {
+    font-size: 23px;
+    font-weight: 700;
+    color: #374151;
+    margin-bottom: 24px;
+  }
+  .ring-actions {
+    display: flex;
+    gap: 14px;
+    align-items: stretch;
+  }
+  .ring-answer-btn {
+    flex: 2;
+    min-height: 88px;
+    border-radius: 18px;
+    background: #1f8a3b;
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: 900;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(31, 138, 59, 0.4);
+  }
+  .ring-dismiss-btn {
+    flex: 1;
+    min-height: 88px;
+    border-radius: 18px;
+    background: #e5e7eb;
+    color: #1f2937;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 800;
+    border: 3px solid #9ca3af;
+    cursor: pointer;
+  }
+  .ring-sender-bar {
+    margin: 14px 20px 0;
+    padding: 14px 18px;
+    border-radius: 16px;
+    border: 3px solid #d97706;
+    background: #fffbeb;
+    color: #111111;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .ring-sender-bar.answered {
+    border-color: #1f8a3b;
+    background: #dcfce7;
+    color: #14532d;
+  }
+
   @media (max-width: 900px) {
     html, body { height: auto; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .screen-meds, .screen-edit { height: auto; min-height: 100vh; overflow: visible; }
@@ -1840,7 +1947,7 @@
     'apiGetPhotos', 'apiGetPhotoData', 'apiNotifyCall', 'apiSaveTodos', 'apiSaveNotes',
     'apiGetVideos', 'apiGetVideoData', 'apiMarkVideoWatched', 'apiMarkAllVideosSeen',
     'apiGetTrees', 'apiGetTreeHtml', 'apiSaveGreetings', 'apiGetRavensSchedule', 'apiGetGreetingPhoto',
-    'apiGetAvatars'
+    'apiGetAvatars', 'apiRingTablet', 'apiCheckRing', 'apiRespondRing'
   ];
 
   function createRunner(onOk, onErr) {
@@ -1893,7 +2000,7 @@
 <script>
 (function () {
   if (window.__PT_NEEDS_API_URL) return;
-  var CLIENT_BUILD_VERSION = 68;
+  var CLIENT_BUILD_VERSION = 69;
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   try {
@@ -1956,7 +2063,13 @@
     showCallOthers: false,
     newCallMode: 'phone',
     dialNumber: '',
-    dialEmail: ''
+    dialEmail: '',
+    incomingRing: null,
+    dismissedRingId: '',
+    sentRingId: '',
+    sentRingStatus: '',
+    sentRingCaller: '',
+    sentRingUrl: ''
   };
 
   var toastTimer = null;
@@ -1983,6 +2096,176 @@
   var videoVolLevel = 1.0;
   var videoGainNode = null;
   var videoBoundEl = null;
+  var ringLoopTimer = null;
+  var ringExpireTimer = null;
+  var ringPollInFlight = false;
+  var ringSpokenId = '';
+
+  function isParentsTabletDevice() {
+    var ua = navigator.userAgent || '';
+    if (typeof fully !== 'undefined') return true;
+    return /Android/i.test(ua) && !/Mobile/i.test(ua);
+  }
+
+  function hasSpecificMeetRoom(rawUrl) {
+    var s = String(rawUrl || '').trim();
+    if (!/^https?:\/\/meet\.google\.com\//i.test(s)) return false;
+    var pathPart = s.replace(/^https?:\/\/meet\.google\.com\/?/i, '').split(/[?#]/)[0].replace(/\/+$/, '');
+    if (!pathPart) return false;
+    if (/^(calling|new)$/i.test(pathPart)) return false;
+    return true;
+  }
+
+  function buildMeetAnswerHref(ring) {
+    var isAndroid = /Android/i.test(navigator.userAgent || '');
+    var rUrl = (ring && ring.url) ? String(ring.url).trim() : '';
+    var hasRoom = hasSpecificMeetRoom(rUrl);
+    if (isAndroid) {
+      if (hasRoom) {
+        var noProto = rUrl.replace(/^https?:\/\//i, '');
+        return 'intent://' + noProto + '#Intent;scheme=https;package=com.google.android.apps.tachyon;end';
+      }
+      return 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.tachyon;end';
+    }
+    return hasRoom ? rUrl : 'https://meet.google.com/calling';
+  }
+
+  function playRingToneBurst() {
+    try {
+      unlockAudio();
+      if (!audioCtx) return;
+      var notes = [783.99, 987.77, 783.99, 987.77, 1174.66];
+      var nowT = audioCtx.currentTime;
+      notes.forEach(function (freq, idx) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        var t0 = nowT + idx * 0.19;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.42, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.17);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.18);
+      });
+    } catch (e) {}
+  }
+
+  function stopIncomingRingLoop() {
+    if (ringLoopTimer) {
+      clearInterval(ringLoopTimer);
+      ringLoopTimer = null;
+    }
+    if (ringExpireTimer) {
+      clearTimeout(ringExpireTimer);
+      ringExpireTimer = null;
+    }
+  }
+
+  function startIncomingRingLoop(ring, remainingMs) {
+    stopIncomingRingLoop();
+    try {
+      if (typeof fully !== 'undefined') {
+        if (typeof fully.turnScreenOn === 'function') fully.turnScreenOn();
+        if (typeof fully.bringToFront === 'function') fully.bringToFront();
+      }
+    } catch (e) {}
+    try {
+      var vid = document.getElementById('pt-video-el');
+      if (vid && !vid.paused) vid.pause();
+    } catch (e2) {}
+    playRingToneBurst();
+    if (ring && ring.id && ringSpokenId !== ring.id && window.speechSynthesis) {
+      ringSpokenId = ring.id;
+      try {
+        var utt = new SpeechSynthesisUtterance('Video call from ' + (ring.caller || 'Family'));
+        window.speechSynthesis.speak(utt);
+      } catch (e3) {}
+    }
+    ringLoopTimer = setInterval(function () {
+      if (!state.incomingRing || Date.now() >= (state.incomingRing.localExpiresMs || 0)) {
+        stopIncomingRingLoop();
+        if (state.incomingRing) {
+          state.incomingRing = null;
+          render();
+        }
+        return;
+      }
+      playRingToneBurst();
+    }, 3400);
+    ringExpireTimer = setTimeout(function () {
+      stopIncomingRingLoop();
+      if (state.incomingRing) {
+        state.incomingRing = null;
+        render();
+      }
+    }, Math.max(1000, (remainingMs || 30000) + 300));
+  }
+
+  function applyRingPayload(payload) {
+    if (!payload || typeof payload !== 'object') return false;
+    var ring = payload.ring || null;
+    var isActive = !!payload.isActive && !!ring && !!ring.id;
+    var changed = false;
+
+    if (ring && state.sentRingId && ring.id === state.sentRingId) {
+      var nextSentStatus = isActive ? 'ringing' : (ring.status === 'ringing' ? 'expired' : (ring.status || 'expired'));
+      if (state.sentRingStatus !== nextSentStatus) {
+        state.sentRingStatus = nextSentStatus;
+        changed = true;
+      }
+      return changed;
+    }
+
+    if (isActive && ring.id !== state.dismissedRingId) {
+      var rem = Math.max(2000, Number(payload.remainingMs || 60000));
+      var isNewRing = !state.incomingRing || state.incomingRing.id !== ring.id;
+      state.incomingRing = {
+        id: ring.id,
+        caller: ring.caller || 'Family',
+        url: ring.url || '',
+        email: ring.email || '',
+        photoUrl: ring.photoUrl || '',
+        localExpiresMs: Date.now() + rem
+      };
+      if (isNewRing) {
+        startIncomingRingLoop(state.incomingRing, rem);
+        changed = true;
+      }
+    } else if (state.incomingRing) {
+      stopIncomingRingLoop();
+      state.incomingRing = null;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function renderIncomingRingModal() {
+    var ring = state.incomingRing;
+    if (!ring || Date.now() >= (ring.localExpiresMs || 0)) return '';
+    var isAndroid = /Android/i.test(navigator.userAgent || '');
+    var answerHref = buildMeetAnswerHref(ring);
+    var targetAttr = isAndroid ? 'target="_top"' : 'target="_blank" rel="noopener"';
+    var hasRoom = hasSpecificMeetRoom(ring.url);
+    var subText = hasRoom
+      ? 'Tap the green button to join the video call'
+      : 'Tap the green button to open Google Meet';
+    return (
+      '<div class="ring-overlay" id="incoming-ring-overlay">' +
+        '<div class="ring-card">' +
+          '<div class="ring-avatar-wrap">' + avatarHtml(ring.caller, ring.photoUrl) + '</div>' +
+          '<div class="ring-title">📹 ' + esc(ring.caller) + ' is Video Calling!</div>' +
+          '<div class="ring-sub">' + esc(subText) + '</div>' +
+          '<div class="ring-actions">' +
+            '<a class="ring-answer-btn" id="btn-answer-ring" ' + targetAttr + ' href="' + esc(answerHref) + '">📹 Answer Video Call</a>' +
+            '<button type="button" class="ring-dismiss-btn" id="btn-dismiss-ring">Dismiss</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
 
   function stopVideoLoadUiTimer() {
     if (videoLoadUiTimer) {
@@ -2609,6 +2892,7 @@
         tabsHtml +
         '<div class="edit-body">' + body + '</div>' +
         dlgHtml +
+        renderIncomingRingModal() +
       '</div>'
     );
   }
@@ -2751,7 +3035,7 @@
             (idx >= 4 ? '<button type="button" class="sm-btn red" data-del-meet="' + idx + '" title="Remove person">✕</button>' : '') +
           '</div>' +
           '<input class="field" type="email" data-meet-email="' + idx + '" value="' + esc(mc.email || fallbackEmail) + '" placeholder="Email / Gmail (for Meet)">' +
-          '<input class="field" data-meet-url="' + idx + '" value="' + esc(mc.url || '') + '" placeholder="Google Meet URL (optional)">' +
+          '<input class="field" data-meet-url="' + idx + '" value="' + esc(mc.url || '') + '" placeholder="Google Meet Room URL (e.g. https://meet.google.com/abc-defg-hij)">' +
           '<input class="field" data-meet-photo="' + idx + '" value="' + esc(mc.photoUrl || '') + '" placeholder="Google Drive Picture URL (optional)">' +
         '</div>'
       );
@@ -2768,11 +3052,12 @@
           '<div class="lbl">Missed-Dose Email Delay (minutes)</div><input type="number" class="field" id="s-missedDelayMin" value="' + esc(c.missedDelayMin || 120) + '">' +
         '</div>' +
         '<div class="settings-col">' +
-          '<div class="lbl">Tablet Wi-Fi, Sound &amp; Reload</div>' +
+          '<div class="lbl">Tablet Wi-Fi, Sound, Meet &amp; Reload</div>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px">' +
-            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:19px;flex:1" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi</a>' +
-            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:19px;flex:1" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Volume</a>' +
-            '<button type="button" class="btn call" style="height:62px;font-size:19px;flex:1" id="btn-reload-app">🔄 Reload App</button>' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:18px;flex:1;min-width:130px" target="_top" id="btn-open-wifi" href="intent:#Intent;action=android.settings.WIFI_SETTINGS;end">📶 Wi-Fi</a>' +
+            '<a class="btn edit" style="height:62px;text-decoration:none;font-size:18px;flex:1;min-width:130px" target="_top" id="btn-open-sound" href="intent:#Intent;action=android.settings.SOUND_SETTINGS;end">🔊 Volume</a>' +
+            '<a class="btn photos" style="height:62px;text-decoration:none;font-size:18px;flex:1;min-width:165px;background:#6d28d9" target="_top" id="btn-open-meet-settings" href="intent:com.google.android.apps.tachyon#Intent;scheme=package;action=android.settings.APPLICATION_DETAILS_SETTINGS;end">📹 Meet Settings</a>' +
+            '<button type="button" class="btn call" style="height:62px;font-size:18px;flex:1;min-width:145px" id="btn-reload-app">🔄 Reload App</button>' +
           '</div>' +
           '<div class="lbl">Theme</div><select class="field" id="s-theme">' +
             '<option value="light"' + (c.theme !== 'dark' ? ' selected' : '') + '>Light (Ravens Purple)</option>' +
@@ -2798,7 +3083,8 @@
       '<hr class="settings-divider">' +
       '<div class="settings-grid">' +
         '<div class="settings-col">' +
-          '<div class="lbl">Call Contacts (Phone, Email, Meet &amp; Picture)</div>' +
+          '<div class="lbl">Call Contacts (Phone, Email, Meet Room &amp; Picture)</div>' +
+          '<div style="font-size:15px;opacity:0.88;margin:2px 0 8px;line-height:1.35">Tip: Create a reusable link at <b>meet.google.com</b> (<i>New meeting → Create a meeting for later</i>) and paste it in <b>Google Meet Room URL</b> so <b>🔔 Ring Tablet</b> opens the exact same video room on both ends.</div>' +
           meetRowsHtml +
           '<div style="margin-top:8px"><button type="button" class="sm-btn blue" id="btn-add-meet">+ Add New Person</button></div>' +
         '</div>' +
@@ -3412,6 +3698,7 @@
     var cfg = state.config || {};
     var contacts = getMeetContactsFromConfig(cfg);
     var isAndroid = /Android/i.test(navigator.userAgent || '');
+    var showRemoteRingBtn = !isParentsTabletDevice();
     var meetAppIntent = isAndroid
       ? 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.tachyon;end'
       : 'https://meet.google.com/';
@@ -3424,11 +3711,14 @@
         : '<button type="button" class="call-big-btn" style="background:#5b5b5b" onclick="return false;">📞 No Phone</button>';
       var desktopUrl = (!isAndroid && c.url && /^https?:\/\//i.test(c.url)) ? c.url : meetAppIntent;
       var videoBtn = '<a class="call-big-btn" style="background:#2f5fb3" ' + meetTargetAttr + ' data-copy-email="' + esc(contactEmail) + '" href="' + esc(desktopUrl) + '">📹 Video</a>';
+      var ringBtn = showRemoteRingBtn
+        ? '<button type="button" class="call-big-btn" style="background:#d97706" data-ring-tablet="1" data-ring-caller="' + esc(c.name) + '" data-ring-url="' + esc(c.url || '') + '" data-ring-email="' + esc(contactEmail) + '" data-ring-photo="' + esc(c.photoUrl || '') + '">🔔 Ring Tablet</button>'
+        : '';
 
       return (
         '<div class="call-person-card">' +
           '<div class="call-person-head">' + avatarHtml(c.name, c.photoUrl) + '<span>' + esc(c.name) + '</span></div>' +
-          '<div class="call-person-btns">' + phoneBtn + videoBtn + '</div>' +
+          '<div class="call-person-btns">' + phoneBtn + videoBtn + ringBtn + '</div>' +
         '</div>'
       );
     });
@@ -3493,7 +3783,34 @@
           '</div></div>';
       }
     }
-    return '<div class="edit-body"><div class="call-grid">' + cards.join('') + '</div>' + dialHtml + '</div>';
+    var senderBarHtml = '';
+    if (state.sentRingStatus === 'sending' || state.sentRingStatus === 'ringing') {
+      var hasSentRoom = hasSpecificMeetRoom(state.sentRingUrl);
+      var roomLinkHtml = hasSentRoom
+        ? '<a class="sm-btn blue" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(state.sentRingUrl) + '">📹 Open My Meet Room</a>'
+        : '<a class="sm-btn blue" style="text-decoration:none" target="_blank" rel="noopener" href="https://meet.google.com/calling">📹 Open Meet Calling</a>';
+      senderBarHtml =
+        '<div class="ring-sender-bar">' +
+          '<span>🔔 Ringing Parents\' Tablet as ' + esc(state.sentRingCaller || 'Family') + '…</span>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            roomLinkHtml +
+            '<button type="button" class="sm-btn red" id="btn-cancel-sent-ring">✕ Stop Ringing</button>' +
+          '</div>' +
+        '</div>';
+    } else if (state.sentRingStatus === 'answered') {
+      senderBarHtml =
+        '<div class="ring-sender-bar answered">' +
+          '<span>✓ Parents tapped "Answer Video Call" on the tablet!</span>' +
+          '<button type="button" class="sm-btn green" id="btn-clear-sent-ring">OK</button>' +
+        '</div>';
+    } else if (state.sentRingStatus === 'dismissed' || state.sentRingStatus === 'expired') {
+      senderBarHtml =
+        '<div class="ring-sender-bar" style="border-color:#6b7280;background:#f3f4f6">' +
+          '<span>' + (state.sentRingStatus === 'dismissed' ? 'Ring was dismissed on the tablet.' : 'Ring finished (90 seconds).') + '</span>' +
+          '<button type="button" class="sm-btn" style="background:#4b5563" id="btn-clear-sent-ring">Close</button>' +
+        '</div>';
+    }
+    return '<div class="edit-body">' + senderBarHtml + '<div class="call-grid">' + cards.join('') + '</div>' + dialHtml + '</div>';
   }
 
   function getUnwatchedVideos() {
@@ -4355,17 +4672,18 @@
           '</div>' +
           renderGreetingModal(now, dueKey) +
           renderVideoModal() +
+          renderIncomingRingModal() +
         '</div>';
     } else if (state.view === 'todo') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTodoView() + renderGreetingModal(now, dueKey) + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTodoView() + renderGreetingModal(now, dueKey) + renderIncomingRingModal() + '</div>';
     } else if (state.view === 'call') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderCallPeopleView() + renderGreetingModal(now, dueKey) + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderCallPeopleView() + renderGreetingModal(now, dueKey) + renderIncomingRingModal() + '</div>';
     } else if (state.view === 'videos') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderVideosTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderVideosTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + renderIncomingRingModal() + '</div>';
     } else if (state.view === 'tree') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTreeTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + renderGreetingStrip(now) + renderTreeTab() + renderGreetingModal(now, dueKey) + renderVideoModal() + renderIncomingRingModal() + '</div>';
     } else if (state.view === 'settings') {
-      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div>' + renderGreetingModal(now, '') + '</div>';
+      app.innerHTML = '<div class="screen-meds">' + renderTopBar(now) + renderMainTabs() + '<div class="edit-body">' + renderSettingsTab() + '</div>' + renderGreetingModal(now, '') + renderIncomingRingModal() + '</div>';
     } else {
       app.innerHTML =
         '<div class="screen-meds">' +
@@ -4381,6 +4699,7 @@
           renderGreetingModal(now, dueKey) +
           renderVideoModal() +
           renderClearConfirmModal() +
+          renderIncomingRingModal() +
         '</div>';
     }
 
@@ -4458,6 +4777,7 @@
     if (res.todos) state.todos = res.todos;
     if (res.notes) state.notes = res.notes;
     if (res.greetings) state.greetings = res.greetings;
+    if (res.ringPayload) applyRingPayload(res.ringPayload);
     lastStateSig = computeStateSig(state);
   }
 
@@ -4725,6 +5045,90 @@
         copyEmailNonBlocking(em);
         launchMeetViaFullyIfAvailable();
       });
+    });
+
+    document.querySelectorAll('[data-ring-tablet]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var caller = (el.getAttribute('data-ring-caller') || 'Family').trim();
+        var rawUrl = (el.getAttribute('data-ring-url') || '').trim();
+        var email = (el.getAttribute('data-ring-email') || '').trim();
+        var photoUrl = (el.getAttribute('data-ring-photo') || '').trim();
+        if (/^meet\.google\.com\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+        if (hasSpecificMeetRoom(rawUrl)) {
+          try { window.open(rawUrl, '_blank', 'noopener'); } catch (e) {}
+        }
+        state.sentRingCaller = caller;
+        state.sentRingUrl = rawUrl;
+        state.sentRingStatus = 'sending';
+        render();
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (res && res.ring && res.ring.id) {
+                state.sentRingId = res.ring.id;
+                state.sentRingStatus = 'ringing';
+                showToast('🔔 Ringing Parents\' Tablet!');
+                render();
+              }
+            })
+            .withFailureHandler(function () {
+              state.sentRingStatus = '';
+              showToast('Could not send ring — check connection');
+              render();
+            })
+            .apiRingTablet({ caller: caller, url: rawUrl, email: email, photoUrl: photoUrl });
+        }
+      });
+    });
+
+    var cancelSentBtn = document.getElementById('btn-cancel-sent-ring');
+    if (cancelSentBtn) cancelSentBtn.addEventListener('click', function () {
+      var rid = state.sentRingId;
+      state.sentRingStatus = '';
+      state.sentRingId = '';
+      render();
+      if (rid && typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.apiRespondRing(rid, 'dismissed');
+      }
+    });
+
+    var clearSentBtn = document.getElementById('btn-clear-sent-ring');
+    if (clearSentBtn) clearSentBtn.addEventListener('click', function () {
+      state.sentRingStatus = '';
+      state.sentRingId = '';
+      render();
+    });
+
+    var answerRingBtn = document.getElementById('btn-answer-ring');
+    if (answerRingBtn) answerRingBtn.addEventListener('click', function () {
+      var ring = state.incomingRing;
+      stopIncomingRingLoop();
+      if (ring) {
+        state.dismissedRingId = ring.id;
+        if (!hasSpecificMeetRoom(ring.url)) {
+          copyEmailNonBlocking(ring.email || '');
+          launchMeetViaFullyIfAvailable();
+        }
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.apiRespondRing(ring.id, 'answered');
+        }
+      }
+      state.incomingRing = null;
+      setTimeout(function () { render(); }, 150);
+    });
+
+    var dismissRingBtn = document.getElementById('btn-dismiss-ring');
+    if (dismissRingBtn) dismissRingBtn.addEventListener('click', function () {
+      var ring = state.incomingRing;
+      stopIncomingRingLoop();
+      if (ring) {
+        state.dismissedRingId = ring.id;
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.apiRespondRing(ring.id, 'dismissed');
+        }
+      }
+      state.incomingRing = null;
+      render();
     });
 
     var openMeetEmail = document.getElementById('btn-open-meet-email');
@@ -5457,6 +5861,14 @@
       }
     });
 
+    var openMeetSettingsBtn = document.getElementById('btn-open-meet-settings');
+    if (openMeetSettingsBtn) openMeetSettingsBtn.addEventListener('click', function (ev) {
+      if (!/Android/i.test(navigator.userAgent || '')) {
+        ev.preventDefault();
+        showToast('Tap this on the Samsung tablet to set Meet Battery → Unrestricted & Notifications → Allowed');
+      }
+    });
+
     var reloadAppBtn = document.getElementById('btn-reload-app');
     if (reloadAppBtn) reloadAppBtn.addEventListener('click', function () {
       showToast('Reloading latest version…');
@@ -6065,6 +6477,43 @@
     });
   }
 
+  function pollIncomingRing() {
+    if (ringPollInFlight) return;
+    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+    var isTablet = isParentsTabletDevice();
+    var hasActiveSent = !!(state.sentRingId && state.sentRingStatus === 'ringing');
+    if (!isTablet && !hasActiveSent && document.visibilityState !== 'visible') return;
+    ringPollInFlight = true;
+    google.script.run
+      .withSuccessHandler(function (payload) {
+        ringPollInFlight = false;
+        if (applyRingPayload(payload)) {
+          render();
+        }
+      })
+      .withFailureHandler(function () {
+        ringPollInFlight = false;
+      })
+      .apiCheckRing();
+  }
+
+  var lastRingPollMs = 0;
+  function tickRingPoll() {
+    var now = new Date();
+    var nowMs = now.getTime();
+    var hasActiveSent = !!(state.sentRingId && state.sentRingStatus === 'ringing');
+    var hasIncoming = !!state.incomingRing;
+    var isTablet = isParentsTabletDevice();
+    var hr = now.getHours();
+    var intervalMs = (hasActiveSent || hasIncoming)
+      ? 4000
+      : (isTablet ? ((hr >= 6 && hr < 23) ? 10000 : 45000) : 18000);
+    if (nowMs - lastRingPollMs >= intervalMs) {
+      lastRingPollMs = nowMs;
+      pollIncomingRing();
+    }
+  }
+
   window.addEventListener('online', function () {
     loadState();
     loadPhotos();
@@ -6072,6 +6521,7 @@
     loadTrees();
     loadAvatars();
     loadRavensSchedule();
+    pollIncomingRing();
   });
 
   loadState();
@@ -6082,6 +6532,7 @@
   loadRavensSchedule();
   requestWakeLock();
   setInterval(tickClock, 15000);
+  setInterval(tickRingPoll, 3000);
   resetPhotoTimer();
   setInterval(loadState, 300000);
   setInterval(loadPhotos, 300000);

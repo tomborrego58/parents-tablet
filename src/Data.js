@@ -17,11 +17,12 @@ var STORE_KEYS = {
   VIDEO_VIEWED_AT: 'pt_video_viewed_v1',
   VIDEO_SEEN_BEFORE_MS: 'pt_video_seen_before_ms',
   GREETINGS: 'pt_greetings_v1',
-  RAVENS_CACHE: 'pt_ravens_sched_v1'
+  RAVENS_CACHE: 'pt_ravens_sched_v1',
+  RING: 'pt_ring_v1'
 };
 
 var RETENTION_DAYS = 90;
-var APP_BUILD_VERSION = 68;
+var APP_BUILD_VERSION = 69;
 
 function getDefaultConfig_() {
   return {
@@ -379,7 +380,8 @@ function getAppState(nowOpt, dateKeyOpt) {
     history: history,
     todos: readJson_(props, STORE_KEYS.TODOS, []),
     notes: readJson_(props, STORE_KEYS.NOTES, []),
-    greetings: readGreetingsOrInit_(props)
+    greetings: readGreetingsOrInit_(props),
+    ringPayload: getActiveRing(now)
   };
 }
 
@@ -761,6 +763,84 @@ function saveGreetings(list) {
   });
 }
 
+function sanitizeMeetRoomUrl_(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^meet\.google\.com\//i.test(s)) s = 'https://' + s;
+  if (/^http:\/\/meet\.google\.com\//i.test(s)) s = 'https://' + s.slice(7);
+  if (!/^https:\/\/meet\.google\.com(\/[a-zA-Z0-9_\-\/?=&%.]*)?$/i.test(s)) return '';
+  return s.slice(0, 240);
+}
+
+function getActiveRing(nowOpt) {
+  var props = getProps_();
+  var now = nowOpt || new Date();
+  var nowMs = now.getTime();
+  var ring = readJson_(props, STORE_KEYS.RING, null);
+  if (!ring || typeof ring !== 'object' || !ring.id) {
+    return { ring: null, isActive: false, remainingMs: 0, serverNowMs: nowMs };
+  }
+  var isActive = ring.status === 'ringing' && nowMs < Number(ring.expiresMs || 0);
+  var remainingMs = isActive ? Math.max(0, Number(ring.expiresMs) - nowMs) : 0;
+  return {
+    ring: ring,
+    isActive: isActive,
+    remainingMs: remainingMs,
+    serverNowMs: nowMs
+  };
+}
+
+function triggerRingTablet(input, nowOpt) {
+  var props = getProps_();
+  var now = nowOpt || new Date();
+  var nowMs = now.getTime();
+  var src = input && typeof input === 'object' ? input : {};
+  var caller = String(src.caller || 'Family').trim().slice(0, 60) || 'Family';
+  var url = sanitizeMeetRoomUrl_(src.url || '');
+  var email = String(src.email || '').trim().slice(0, 120);
+  var photoUrl = String(src.photoUrl || '').trim().slice(0, 400);
+  var durationMs = 90000;
+  var ring = {
+    id: makeId_('ring'),
+    caller: caller,
+    url: url,
+    email: email,
+    photoUrl: photoUrl,
+    createdMs: nowMs,
+    expiresMs: nowMs + durationMs,
+    status: 'ringing'
+  };
+  writeJson_(props, STORE_KEYS.RING, ring);
+  return {
+    ring: ring,
+    isActive: true,
+    remainingMs: durationMs,
+    serverNowMs: nowMs
+  };
+}
+
+function respondRingTablet(ringId, action, nowOpt) {
+  var props = getProps_();
+  var now = nowOpt || new Date();
+  var nowMs = now.getTime();
+  var ring = readJson_(props, STORE_KEYS.RING, null);
+  if (!ring || typeof ring !== 'object' || !ring.id) {
+    return { ring: null, isActive: false, remainingMs: 0, serverNowMs: nowMs };
+  }
+  if (!ringId || String(ring.id) === String(ringId)) {
+    ring.status = (action === 'answered') ? 'answered' : 'dismissed';
+    ring.respondedMs = nowMs;
+    writeJson_(props, STORE_KEYS.RING, ring);
+  }
+  var isActive = ring.status === 'ringing' && nowMs < Number(ring.expiresMs || 0);
+  return {
+    ring: ring,
+    isActive: isActive,
+    remainingMs: isActive ? Math.max(0, Number(ring.expiresMs) - nowMs) : 0,
+    serverNowMs: nowMs
+  };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     STORE_KEYS: STORE_KEYS,
@@ -770,6 +850,10 @@ if (typeof module !== 'undefined' && module.exports) {
     getDefaultGreetings_: getDefaultGreetings_,
     computeGreetingDateISO: computeGreetingDateISO,
     saveGreetings: saveGreetings,
+    sanitizeMeetRoomUrl_: sanitizeMeetRoomUrl_,
+    getActiveRing: getActiveRing,
+    triggerRingTablet: triggerRingTablet,
+    respondRingTablet: respondRingTablet,
     isMedScheduledForDate: isMedScheduledForDate,
     getAppState: getAppState,
     toggleMedDose: toggleMedDose,
